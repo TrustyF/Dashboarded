@@ -155,7 +155,17 @@ if (-not $SkipApp) {
     # `(` it should never have seen. Stdin sidesteps that escaping entirely.
     $reloadCmd = 'for i in $(seq 1 60); do curl -sf -o /dev/null http://localhost:3000 && break; sleep 1; done; ' +
                  'python3 /usr/local/bin/reload-dashboard.py || echo "reload-dashboard: skipped (kiosk not reachable, or not set up on this install)"'
-    $reloadCmd | ssh $PiHost bash -s
+    # PowerShell 5.1 encodes piped-to-native text with $OutputEncoding - if
+    # that's the BOM-emitting UTF8Encoding (e.g. set by a profile), the BOM
+    # lands glued to the front of `for` and bash rejects the whole line as a
+    # syntax error. Force BOM-less UTF-8 for just this pipe.
+    $prevOutputEncoding = $OutputEncoding
+    $OutputEncoding = New-Object System.Text.UTF8Encoding $false
+    try {
+        $reloadCmd | ssh $PiHost bash -s
+    } finally {
+        $OutputEncoding = $prevOutputEncoding
+    }
 }
 
 Remove-Item -Recurse -Force $tmpDir
