@@ -28,7 +28,36 @@ def find_target(url_prefix: str):
     return None
 
 
-def send_command(ws_url: str, method: str, params: dict | None = None) -> None:
+def _recv_exact(sock: socket.socket, n: int) -> bytes:
+    buf = b""
+    while len(buf) < n:
+        chunk = sock.recv(n - len(buf))
+        if not chunk:
+            raise RuntimeError("CDP WebSocket closed before a full frame arrived")
+        buf += chunk
+    return buf
+
+
+def _recv_frame(sock: socket.socket) -> bytes:
+    # Server->client frames are never masked. Chromium sends each CDP
+    # message as a single unfragmented text frame, so no continuation logic.
+    _, b1 = _recv_exact(sock, 2)
+    length = b1 & 0x7F
+    if length == 126:
+        length = struct.unpack(">H", _recv_exact(sock, 2))[0]
+    elif length == 127:
+        length = struct.unpack(">Q", _recv_exact(sock, 8))[0]
+    return _recv_exact(sock, length)
+
+
+def send_command(ws_url: str, method: str, params: dict | None = None) -> dict:
+    """Sends one CDP command and waits for its matching reply.
+
+    Waiting matters: closing the socket straight after sending (what this
+    used to do) detaches the DevTools session, and Chromium can drop a
+    command that hasn't been dispatched yet - and the caller never learns
+    whether it actually ran. Returns the reply's "result" object.
+    """
     parsed = urlparse(ws_url)
     host, port, path = parsed.hostname, parsed.port or 80, parsed.path
 
@@ -64,5 +93,20 @@ def send_command(ws_url: str, method: str, params: dict | None = None) -> None:
         frame += mask + masked
 
         sock.sendall(bytes(frame))
+
+        # Skip any unsolicited events (no "id") until our reply arrives.
+        while True:
+            message = json.loads(_recv_frame(sock))
+            if message.get("id") == 1:
+                break
+        if "error" in message:
+            raise RuntimeError(f"CDP {method} failed: {message['error']}")
+        return message.get("result", {})
     finally:
         sock.close()
+
+
+def evaluate(ws_url: str, expression: str):
+    """Runs a JS expression in the page and returns its (JSON-able) value."""
+    result = send_command(ws_url, "Runtime.evaluate", {"expression": expression, "returnByValue": True})
+    return result.get("result", {}).get("value")

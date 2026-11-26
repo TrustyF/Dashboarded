@@ -35,7 +35,16 @@ brightnessctl set 100% || true
 # would get full control of the browser (arbitrary JS, read local storage,
 # etc.) - explicit --remote-debugging-address rather than relying on
 # Chromium's default in case that default ever changes.
-chromium \
+#
+# TZ pin: Chromium resolves time zones with its own bundled ICU data, not the
+# OS's tzdata, so it lags real-world rule changes. BC went to permanent UTC-7
+# in Nov 2026; the OS (tzdata 2026b) and the Node container (ICU tz 2026c) got
+# it right, but Chromium 151's icudtl.dat predates it and still applied PST
+# (UTC-8), putting the clock an hour behind. Etc/GMT+7 is a fixed UTC-7 zone
+# every ICU version knows (POSIX sign is inverted: "+7" means UTC-7). Safe to
+# drop once a Chromium update ships tz data >= 2026b - check by evaluating
+# `new Date().toString()` over CDP and looking for GMT-0700.
+TZ=Etc/GMT+7 chromium \
   --kiosk \
   --noerrdialogs \
   --disable-infobars \

@@ -32,8 +32,28 @@ def main() -> int:
         print(f"hide-cursor: no open tab matching {DASHBOARD_URL_PREFIX} found", file=sys.stderr)
         return 1
 
+    ws_url = target["webSocketDebuggerUrl"]
+
+    # The tab target exists (with its URL already set) as soon as Chromium
+    # starts navigating, well before the page has loaded. Nudging then
+    # hit-tests a page that doesn't have the `cursor: none` rule yet, so
+    # Chromium keeps the arrow, and nothing hit-tests again until a real
+    # touch. Failing here lets labwc-autostart's retry loop try again once
+    # the stylesheet is in (the load event waits for stylesheets) and
+    # [data-kiosk] is on <html>.
     try:
-        ws_url = target["webSocketDebuggerUrl"]
+        ready = cdp_client.evaluate(
+            ws_url,
+            "document.readyState === 'complete' && document.documentElement.hasAttribute('data-kiosk')",
+        )
+    except Exception as err:
+        print(f"hide-cursor: couldn't check page readiness - {err}", file=sys.stderr)
+        return 1
+    if not ready:
+        print("hide-cursor: page not loaded yet", file=sys.stderr)
+        return 1
+
+    try:
         cdp_client.send_command(ws_url, "Input.dispatchMouseEvent", {"type": "mouseMoved", "x": 0, "y": 0})
         cdp_client.send_command(ws_url, "Input.dispatchMouseEvent", {"type": "mouseMoved", "x": 1, "y": 1})
     except Exception as err:
