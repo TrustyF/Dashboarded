@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { readFile } from "node:fs/promises";
 import { cachedFetch } from "@/lib/api-cache";
+import { autoColorId } from "@/lib/calendar-colors";
 
 // Ported from dashboard_server/flask_blueprints/calendar_bp.py.
 //
@@ -154,7 +155,12 @@ export async function GET(req: NextRequest) {
       allDay: !e.start.dateTime,
       name: e.summary,
       recurring: isRecurring,
-      colorId: e.colorId,
+      // Events left on their calendar's default color all render identically,
+      // so each gets a stable auto-picked palette color instead (keyed on the
+      // series id for recurring events, so the color doesn't change when the
+      // next instance becomes the first one shown). Explicit per-event colors
+      // and holidays' hardcoded colorId win.
+      colorId: e.colorId ?? autoColorId(e.recurringEventId ?? e.id),
       // Holiday events already carry their own hardcoded colorId (see above)
       // and take priority over this on the frontend - only events without an
       // override fall back to it. Shared events carry their own calendar's
