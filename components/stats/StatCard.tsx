@@ -27,7 +27,7 @@ type Props = {
   icon?: string;
   iconAlt?: string;
   iconLabel?: string;
-  emoji?: string;
+  emoji?: React.ReactNode;
   // Swaps out the line sparkline for something else (e.g. StepRings) - the
   // sparkline props above are still required so callers without a custom
   // visual don't need a separate prop shape.

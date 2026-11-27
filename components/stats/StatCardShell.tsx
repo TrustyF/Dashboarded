@@ -9,7 +9,10 @@ type Props = {
   iconLabel?: string;
   // Emoji alternative to `icon` for tiles that don't have an image asset
   // (e.g. a UV-level glyph) - takes the same slot, image wins if both are set.
-  emoji?: string;
+  // Also accepts a node (e.g. a CSS-drawn dot): the Pi kiosk has no
+  // color-emoji font, so real emoji render blank there - prefer a plain
+  // element for anything that must show up on the device.
+  emoji?: React.ReactNode;
   className?: string;
   children: React.ReactNode;
 };

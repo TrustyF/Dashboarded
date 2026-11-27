@@ -81,12 +81,9 @@ ssh $PiHost "mkdir -p $PiPath"
 Invoke-Native "mkdir -p $PiPath on the Pi"
 
 if ($tarNames.Count -gt 0) {
-    # .env.local.production isn't in git (real secrets - see .gitignore); the
-    # old GitHub Actions workflow used to re-copy it from
-    # ~/secrets/dashboarded/ into place on every CI run. Now that
-    # builds/deploys happen from here instead, this script is what keeps the
-    # Pi's copy in sync - `docker compose up` requires this file to exist
-    # (it's the app service's env_file).
+    # .env.local.production isn't in git (real secrets - see .gitignore), so
+    # this script is what keeps the Pi's copy in sync - `docker compose up`
+    # requires this file to exist (it's the app service's env_file).
     $envFile = Join-Path $repoRoot ".env.local.production"
     if (-not (Test-Path $envFile)) {
         throw ".env.local.production not found at $envFile - the Pi's app container needs this (env_file in docker-compose.yml). Restore it before deploying."
@@ -148,24 +145,18 @@ if (-not $SkipApp) {
     # set up yet on an older install, etc.) - the app itself already deployed
     # fine either way.
     Write-Host "Waiting for the app to come back up, then reloading the kiosk tab..."
-    # Piped over stdin to `bash -s` rather than passed as a command-line
-    # argument - PowerShell 5.1's argument-to-native-exe escaping mangles a
-    # string with this much embedded quoting/parens ($(seq...), the quoted
-    # echo message), which showed up as the remote shell choking on a
-    # `(` it should never have seen. Stdin sidesteps that escaping entirely.
     $reloadCmd = 'for i in $(seq 1 60); do curl -sf -o /dev/null http://localhost:3000 && break; sleep 1; done; ' +
                  'python3 /usr/local/bin/reload-dashboard.py || echo "reload-dashboard: skipped (kiosk not reachable, or not set up on this install)"'
-    # PowerShell 5.1 encodes piped-to-native text with $OutputEncoding - if
-    # that's the BOM-emitting UTF8Encoding (e.g. set by a profile), the BOM
-    # lands glued to the front of `for` and bash rejects the whole line as a
-    # syntax error. Force BOM-less UTF-8 for just this pipe.
-    $prevOutputEncoding = $OutputEncoding
-    $OutputEncoding = New-Object System.Text.UTF8Encoding $false
-    try {
-        $reloadCmd | ssh $PiHost bash -s
-    } finally {
-        $OutputEncoding = $prevOutputEncoding
-    }
+    # Shipped base64-encoded and decoded remotely, because both obvious ways
+    # of sending it break under PowerShell 5.1:
+    # - as a plain argument, 5.1's native-exe argument escaping mangles this
+    #   much embedded quoting/parens (the remote shell choked on a `(`);
+    # - piped over stdin to `bash -s`, 5.1 prepends a UTF-8 BOM that glues
+    #   onto `for` and makes bash reject the line as a syntax error (setting
+    #   $OutputEncoding to BOM-less UTF-8 was tried and did not stop it).
+    # Base64 is only [A-Za-z0-9+/=], which survives both untouched.
+    $reloadB64 = [Convert]::ToBase64String([System.Text.Encoding]::UTF8.GetBytes($reloadCmd))
+    ssh $PiHost "echo $reloadB64 | base64 -d | bash"
 }
 
 Remove-Item -Recurse -Force $tmpDir

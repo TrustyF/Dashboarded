@@ -144,7 +144,9 @@ export default function HomeView() {
                             color={STAT_COLORS.stream}
                             sparkline={liveCard.viewers}
                             goodDirection="up"
-                            emoji="🔴"
+                            // CSS dot, not the 🔴 emoji - the Pi has no
+                            // color-emoji font, so the emoji rendered blank.
+                            emoji={<span className={styles.liveDot} style={{background: STAT_COLORS.stream}} />}
                         />
                     ) : hasPrecipitation ? (
                         <StatCard
