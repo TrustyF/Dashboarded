@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 import useSWR from "swr";
 import type { NowPlaying } from "@/lib/spotify";
+import type { StreamStatus } from "@/lib/stream";
 import { useActiveView } from "@/lib/active-view";
 
 const fetcher = (url: string) => fetch(url).then((res) => res.json());
@@ -56,6 +57,57 @@ export function useVitals() {
 // faster than the server-side ring buffer actually gains new points.
 export function useVitalsHistory() {
   return useSWR("/api/vitals/history", fetcher, { refreshInterval: 10_000 });
+}
+
+// Matches app/api/stream/route.ts's 60s server cache - polling faster would
+// just keep re-reading the same cached answer.
+export function useStream() {
+  return useSWR<StreamStatus>("/api/stream", fetcher, { refreshInterval: 60_000 });
+}
+
+// How long after a stream starts the home screen's live card stays up
+// before handing its slot back to precipitation/cloud cover.
+const LIVE_CARD_WINDOW_MS = 60 * 60_000;
+
+// Drives HomeView's live card: `show` is true while the streamer is live AND the
+// stream is under LIVE_CARD_WINDOW_MS old. `viewers` is a per-poll history
+// for the card's sparkline - the API only reports the current count, so the
+// history is accumulated here and resets whenever a new stream starts.
+export function useLiveStreamCard() {
+  const { data: stream } = useStream();
+  const tick = useTick(30_000);
+  const [viewers, setViewers] = useState<number[]>([]);
+  // Fallback start time for when neither upstream reports `startedAt` -
+  // first moment this dashboard saw the stream live.
+  const firstSeenLive = useRef<number | null>(null);
+  const streamKey = useRef<string | null>(null);
+
+  const live = Boolean(stream?.live);
+
+  useEffect(() => {
+    if (!stream || stream.error) return;
+    if (!stream.live) {
+      firstSeenLive.current = null;
+      streamKey.current = null;
+      setViewers((prev) => (prev.length ? [] : prev));
+      return;
+    }
+    firstSeenLive.current ??= Date.now();
+    const key = stream.startedAt ?? String(firstSeenLive.current);
+    if (streamKey.current !== key) {
+      streamKey.current = key;
+      setViewers([]);
+    }
+    if (stream.viewers != null) setViewers((prev) => [...prev, stream.viewers!].slice(-60));
+  }, [stream]);
+
+  // Re-evaluated on `tick` too, so the card disappears on time even if the
+  // stream data itself hasn't changed.
+  void tick;
+  const startedAtMs = stream?.startedAt ? Date.parse(stream.startedAt) : firstSeenLive.current;
+  const show = live && startedAtMs != null && Date.now() - startedAtMs < LIVE_CARD_WINDOW_MS;
+
+  return { show, stream, viewers };
 }
 
 export function useBrightness() {

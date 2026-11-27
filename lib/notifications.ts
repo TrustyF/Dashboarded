@@ -1,7 +1,8 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
-import { useCalendar, useFitbit, useTick, useWeather } from "@/lib/hooks";
+import { useCalendar, useStream, useFitbit, useTick, useWeather } from "@/lib/hooks";
+import { PLATFORM_LABELS } from "@/lib/stream";
 
 export type Notification = {
   id: string;
@@ -170,6 +171,35 @@ function useStepMilestones(push: (n: Notification) => void) {
   }, [fitbit, push]);
 }
 
+// Fires `push` once when the configured streamer (STREAM_* in env, see
+// app/api/stream/route.ts) goes from offline to live - edge-triggered
+// like useRainAlerts, so a whole stream produces one banner. The first
+// response after boot only records the current state: a deploy/reload
+// mid-stream shouldn't re-announce a stream that's been on for hours.
+// Responses with `error` (every upstream failed) are skipped entirely so an
+// outage can't fake an offline->live flip once it recovers.
+function useStreamLiveAlerts(push: (n: Notification) => void) {
+  const { data: stream } = useStream();
+  const wasLive = useRef<boolean | null>(null);
+
+  useEffect(() => {
+    if (!stream || !stream.configured || stream.error) return;
+
+    if (stream.live && wasLive.current === false) {
+      const who = stream.name ?? "Stream";
+      push({
+        id: `stream-${stream.startedAt ?? Date.now()}`,
+        message: stream.title ? `${who} is live: ${stream.title}` : `${who} is live`,
+        icon: "bi-broadcast",
+        value: PLATFORM_LABELS[stream.platform ?? ""] ?? stream.platform ?? undefined,
+        // Longer than the default - easy to miss a 20s banner across the room.
+        displayMs: 60_000,
+      });
+    }
+    wasLive.current = stream.live;
+  }, [stream, push]);
+}
+
 // The generic half of the system: owns display/expiry of whatever the rule
 // hooks above push, with no knowledge of calendars or weather itself. Adding
 // a new notification source later means writing one more useXAlerts(push)
@@ -212,6 +242,7 @@ export function useNotificationCenter(): {
   useCalendarReminders(push);
   useRainAlerts(push);
   useStepMilestones(push);
+  useStreamLiveAlerts(push);
 
   return { active, dismiss };
 }

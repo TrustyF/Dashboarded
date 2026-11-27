@@ -1,6 +1,6 @@
 "use client";
 
-import {useCalendar, useFitbit, useSensorHistory, useWeather} from "@/lib/hooks";
+import {useCalendar, useLiveStreamCard, useFitbit, useSensorHistory, useWeather} from "@/lib/hooks";
 import {netChange, uvCategory, uvIcon} from "@/lib/weather-metrics";
 import {goalProgressPercent} from "@/lib/fitbit-metrics";
 import {CODE_MAP} from "@/components/weather/WeatherSummary";
@@ -12,6 +12,7 @@ import StatCard from "@/components/stats/StatCard";
 import StatCardShell from "@/components/stats/StatCardShell";
 import StepRings, {STEPS_GOAL} from "@/components/stats/StepRings";
 import {STAT_COLORS} from "@/lib/stat-colors";
+import {PLATFORM_LABELS} from "@/lib/stream";
 import {movingAverageNullable} from "@/lib/moving-average";
 import styles from "./HomeView.module.sass";
 
@@ -28,6 +29,7 @@ export default function HomeView() {
     const {data: events} = useCalendar();
     const {data: sensor} = useSensorHistory();
     const {data: fitbit} = useFitbit();
+    const liveCard = useLiveStreamCard();
 
     const smoothIndoorTemp = movingAverageNullable(sensor?.temp ?? [], SENSOR_SMOOTHING_WINDOW_READINGS);
     const smoothIndoorTempLatest = smoothIndoorTemp.at(-1);
@@ -129,7 +131,22 @@ export default function HomeView() {
                         iconAlt={uvCategory(uvIndex)}
                     />
 
-                    {hasPrecipitation ? (
+                    {/* Three-way slot: the stream live card (first hour of a
+                        stream only - see useLiveStreamCard) > precipitation
+                        (when any is falling/forecast) > cloud cover. */}
+                    {liveCard.show ? (
+                        <StatCard
+                            label={`Live · ${PLATFORM_LABELS[liveCard.stream?.platform ?? ""] ?? liveCard.stream?.platform ?? liveCard.stream?.name ?? "Stream"}`}
+                            value={liveCard.stream?.viewers ?? null}
+                            valueSize={1.5}
+                            diff={netChange(liveCard.viewers)}
+                            diffUnit=""
+                            color={STAT_COLORS.stream}
+                            sparkline={liveCard.viewers}
+                            goodDirection="up"
+                            emoji="🔴"
+                        />
+                    ) : hasPrecipitation ? (
                         <StatCard
                             label="Precipitation"
                             value={current?.precipitation ?? null}
