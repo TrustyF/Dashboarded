@@ -19,7 +19,6 @@ const STAT_HUES = {
     uvIndex: 45, // was #f2c94c
     precipitation: 176, // was #3fb8af
     cloudCover: 250,
-    stream: 0, // "live" red - shares the precipitation/cloud cover slot on Home
     indoor: 21, // was #c38869
     deviceTemp: 350,
     clock: 195,

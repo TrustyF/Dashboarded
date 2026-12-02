@@ -107,10 +107,83 @@
     min-width: 0
     min-height: 0
 
-// Live card's "on air" dot - plain CSS circle, so it renders the same on
-// the Pi (no color-emoji font there) without needing an icon font.
-.liveDot
-  display: block
-  width: 0.9em
-  height: 0.9em
-  border-radius: 50%
+
+// Live card spans the whole bottom row of .subGrid, standing in for both
+// UV Index and the precipitation/cloud cover card while it's up.
+.liveCard
+  grid-column: 1 / -1
+
+// Live card's channel list - one row per live stream, name + platform on
+// top and the stream title clipped to one line below. Scrolls nothing:
+// the card's own overflow:hidden is the ceiling, same as every other tile.
+.liveList
+  list-style: none
+  margin: 0
+  padding: 0
+  width: 100%
+  min-height: 0
+  display: flex
+  flex-flow: column
+  gap: 0.5em
+
+// Avatar on the left, name/duration + title stacked beside it. The text
+// column takes min-width:0 so its ellipsis clipping still works inside flex.
+.liveItem
+  display: flex
+  align-items: center
+  gap: 0.7em
+  min-width: 0
+
+.liveAvatar
+  flex: 0 0 auto
+  width: 2.6em
+  height: 2.6em
+  object-fit: cover
+
+.liveText
+  flex: 1
+  min-width: 0
+
+// line-height overrides globals.sass's 1: at 1 the line box is exactly
+// font-size tall, so overflow:hidden (needed for the ellipsis) clips
+// descenders like g/y/p. 1.3 gives them room inside the box.
+.liveName
+  display: flex
+  align-items: baseline
+  gap: 0.5em
+  font-size: 1.15rem
+  font-weight: 600
+  line-height: 1.3
+  white-space: nowrap
+  overflow: hidden
+
+// The name is what gives way to a long duration, not the other way round:
+// it shrinks (min-width:0) and ellipsizes, while the duration never shrinks
+// and sits flush right via margin-left:auto. The ellipsis has to live on
+// this span - text-overflow doesn't apply to a flex container's bare text.
+// font-weight is set here, not inherited from .liveName: globals.sass's
+// `*` reset gives every element font-weight:normal directly, which beats
+// inheritance.
+.liveNameText
+  min-width: 0
+  font-weight: 600
+  overflow: hidden
+  text-overflow: ellipsis
+
+.liveDuration
+  margin-left: auto
+  flex-shrink: 0
+  font-size: 0.75rem
+  font-weight: 500
+  color: v.$text-muted
+  // Tabular digits so durations in different rows line up on the right.
+  font-variant-numeric: tabular-nums
+
+.liveTitle
+  margin-top: 0.2em
+  font-size: 0.85rem
+  line-height: 1.3
+  color: v.$text-muted
+  white-space: nowrap
+  overflow: hidden
+  text-overflow: ellipsis

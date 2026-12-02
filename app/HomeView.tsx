@@ -12,13 +12,33 @@ import StatCard from "@/components/stats/StatCard";
 import StatCardShell from "@/components/stats/StatCardShell";
 import StepRings, {STEPS_GOAL} from "@/components/stats/StepRings";
 import {STAT_COLORS} from "@/lib/stat-colors";
-import {PLATFORM_LABELS} from "@/lib/stream";
+import {formatLiveDuration} from "@/lib/stream";
 import {movingAverageNullable} from "@/lib/moving-average";
 import styles from "./HomeView.module.sass";
 
 // Same 5-reading window as SensorHistoryChart.tsx (50s either side of noise
 // without smearing out real swings, at poll.py's 10s poll interval).
 const SENSOR_SMOOTHING_WINDOW_READINGS = 10;
+
+// Smallest vertical range (°C) the indoor sparkline will show. Auto-scaling
+// to the data's own min/max blew sensor noise up to fill the whole chart
+// (the history is only ~15 min of readings, which jitter by ±1-2°). No room
+// really swings 10° in that window, so in practice this is a fixed-height
+// scale that follows the current temperature.
+const INDOOR_SPARKLINE_MIN_SPAN_C = 10;
+
+// y-axis bounds covering `values`, widened symmetrically around their
+// midpoint to at least `minSpan`. Undefined (-> Sparkline's own auto-scale)
+// when there's no data yet.
+function minSpanRange(values: (number | null)[], minSpan: number): {min?: number; max?: number} {
+    const nums = values.filter((v): v is number => v != null);
+    if (nums.length === 0) return {};
+    const lo = Math.min(...nums);
+    const hi = Math.max(...nums);
+    const mid = (lo + hi) / 2;
+    const half = Math.max(minSpan, hi - lo) / 2;
+    return {min: mid - half, max: mid + half};
+}
 
 // Home screen, restyled onto the same stat-tile/shell layout as
 // app/weather/WeatherView.tsx instead of the original bespoke clock/weather/calendar
@@ -36,6 +56,7 @@ export default function HomeView() {
     // Averaging readings that are already rounded to 1 decimal can produce a
     // long trailing decimal (e.g. 22.343333) - round back down for display.
     const indoorTempValue = smoothIndoorTempLatest != null ? Math.round(smoothIndoorTempLatest * 10) / 10 : null;
+    const indoorSparklineRange = minSpanRange(smoothIndoorTemp, INDOOR_SPARKLINE_MIN_SPAN_C);
 
     const current = weather?.current;
     const hourly = weather?.hourly;
@@ -116,60 +137,84 @@ export default function HomeView() {
                         diff={netChange(smoothIndoorTemp)}
                         color={STAT_COLORS.indoor}
                         sparkline={smoothIndoorTemp}
+                        sparklineMin={indoorSparklineRange.min}
+                        sparklineMax={indoorSparklineRange.max}
                         goodDirection="neutral"
                     />
-                    <StatCard
-                        label="UV Index"
-                        value={uvIndex}
-                        valueSize={1.5}
-                        diffUnit=""
-                        diff={netChange(nextFourHours(hourly?.uv_index))}
-                        color={STAT_COLORS.uvIndex}
-                        sparkline={nextFourHours(hourly?.uv_index)}
-                        goodDirection="neutral"
-                        icon={uvIcon(uvIndex)}
-                        iconAlt={uvCategory(uvIndex)}
-                    />
-
-                    {/* Three-way slot: the stream live card (first hour of a
-                        stream only - see useLiveStreamCard) > precipitation
-                        (when any is falling/forecast) > cloud cover. */}
+                    {/* Bottom row: while anyone is live (see
+                        useLiveStreamCard) the live card takes over both
+                        columns; otherwise UV Index + precipitation (when
+                        any is falling/forecast) or cloud cover. */}
                     {liveCard.show ? (
-                        <StatCard
-                            label={`Live · ${PLATFORM_LABELS[liveCard.stream?.platform ?? ""] ?? liveCard.stream?.platform ?? liveCard.stream?.name ?? "Stream"}`}
-                            value={liveCard.stream?.viewers ?? null}
-                            valueSize={1.5}
-                            diff={netChange(liveCard.viewers)}
-                            diffUnit=""
-                            color={STAT_COLORS.stream}
-                            sparkline={liveCard.viewers}
-                            goodDirection="up"
-                            // CSS dot, not the 🔴 emoji - the Pi has no
-                            // color-emoji font, so the emoji rendered blank.
-                            emoji={<span className={styles.liveDot} style={{background: STAT_COLORS.stream}} />}
-                        />
-                    ) : hasPrecipitation ? (
-                        <StatCard
-                            label="Precipitation"
-                            value={current?.precipitation ?? null}
-                            valueSize={1.5}
-                            unit="mm"
-                            diff={netChange(upcomingPrecipitation)}
-                            color={STAT_COLORS.precipitation}
-                            sparkline={upcomingPrecipitation}
-                            goodDirection="neutral"
-                        />
+                        <StatCardShell className={styles.liveCard}>
+                            <ul className={styles.liveList}>
+                                {liveCard.live.map((c) => {
+                                    const meta = formatLiveDuration(c.startedAt, liveCard.now);
+                                    return (
+                                        <li key={c.key} className={styles.liveItem}>
+                                            {c.avatar && (
+                                                // Plain <img>, not next/image - remote Kick CDN
+                                                // URL, and the kiosk gains nothing from the
+                                                // optimizer. Hidden if it fails to load so a
+                                                // broken-image glyph never shows on the Pi.
+                                                <img
+                                                    className={styles.liveAvatar}
+                                                    src={c.avatar}
+                                                    alt=""
+                                                    referrerPolicy="no-referrer"
+                                                    onError={(e) => (e.currentTarget.style.display = "none")}
+                                                />
+                                            )}
+                                            <div className={styles.liveText}>
+                                                <div className={styles.liveName}>
+                                                    <span className={styles.liveNameText}>{c.name}</span>
+                                                    {meta && <span className={styles.liveDuration}>{meta}</span>}
+                                                </div>
+                                                {c.title && <div className={styles.liveTitle}>{c.title}</div>}
+                                            </div>
+                                        </li>
+                                    );
+                                })}
+                            </ul>
+                        </StatCardShell>
                     ) : (
-                        <StatCard
-                            label="Cloud Cover"
-                            value={current?.cloud_cover != null ? Math.round(current.cloud_cover) : null}
-                            valueSize={1.5}
-                            unit="%"
-                            diff={netChange(nextFourHours(hourly?.cloud_cover))}
-                            color={STAT_COLORS.cloudCover}
-                            sparkline={nextFourHours(hourly?.cloud_cover)}
-                            goodDirection="neutral"
-                        />
+                        <>
+                            <StatCard
+                                label="UV Index"
+                                value={uvIndex}
+                                valueSize={1.5}
+                                diffUnit=""
+                                diff={netChange(nextFourHours(hourly?.uv_index))}
+                                color={STAT_COLORS.uvIndex}
+                                sparkline={nextFourHours(hourly?.uv_index)}
+                                goodDirection="neutral"
+                                icon={uvIcon(uvIndex)}
+                                iconAlt={uvCategory(uvIndex)}
+                            />
+                            {hasPrecipitation ? (
+                                <StatCard
+                                    label="Precipitation"
+                                    value={current?.precipitation ?? null}
+                                    valueSize={1.5}
+                                    unit="mm"
+                                    diff={netChange(upcomingPrecipitation)}
+                                    color={STAT_COLORS.precipitation}
+                                    sparkline={upcomingPrecipitation}
+                                    goodDirection="neutral"
+                                />
+                            ) : (
+                                <StatCard
+                                    label="Cloud Cover"
+                                    value={current?.cloud_cover != null ? Math.round(current.cloud_cover) : null}
+                                    valueSize={1.5}
+                                    unit="%"
+                                    diff={netChange(nextFourHours(hourly?.cloud_cover))}
+                                    color={STAT_COLORS.cloudCover}
+                                    sparkline={nextFourHours(hourly?.cloud_cover)}
+                                    goodDirection="neutral"
+                                />
+                            )}
+                        </>
                     )}
                 </div>
 
