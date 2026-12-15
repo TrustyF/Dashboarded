@@ -4,7 +4,7 @@
 // point, so raw noise still shows up as little kinks no matter how high
 // that setting goes; averaging the readings themselves is what actually
 // flattens it. Originally lived only in DailyTempChart.tsx - pulled out
-// here once SensorHistoryChart needed the same treatment.
+// here once the sensor readings needed the same treatment.
 export function movingAverage(points: [number, number][], window: number): [number, number][] {
   const half = Math.floor(window / 2);
   return points.map(([x], i) => {
@@ -14,8 +14,8 @@ export function movingAverage(points: [number, number][], window: number): [numb
   });
 }
 
-// Null-tolerant variant for a plain reading series (SensorHistoryChart's
-// temp/humidity, where a missed poll leaves a null gap) - null entries are
+// Null-tolerant variant for a plain reading series (HomeView's indoor
+// sensor readings, where a missed poll leaves a null gap) - null entries are
 // excluded from neighboring windows instead of poisoning the average, and
 // stay null in the output so gaps still render as gaps (via the chart's
 // own connectNulls) instead of being smoothed into a fabricated reading.

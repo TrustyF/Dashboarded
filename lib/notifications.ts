@@ -210,36 +210,29 @@ export function useNotificationCenter(): {
   active: Notification[];
   dismiss: (id: string) => void;
 } {
+  // A FIFO queue - the tray only ever shows active[0], the rest wait.
   const [active, setActive] = useState<Notification[]>([]);
-  const timers = useRef<Map<string, ReturnType<typeof setTimeout>>>(new Map());
 
   const dismiss = useCallback((id: string) => {
     setActive((prev) => prev.filter((n) => n.id !== id));
-    const timer = timers.current.get(id);
-    if (timer) {
-      clearTimeout(timer);
-      timers.current.delete(id);
-    }
   }, []);
 
   const push = useCallback((n: Notification) => {
     setActive((prev) => (prev.some((existing) => existing.id === n.id) ? prev : [...prev, n]));
-    timers.current.set(
-      n.id,
-      setTimeout(() => {
-        setActive((prev) => prev.filter((existing) => existing.id !== n.id));
-        timers.current.delete(n.id);
-      }, n.displayMs ?? DEFAULT_DISPLAY_MS)
-    );
   }, []);
 
-  // Clears any pending auto-dismiss timers on unmount - this hook only ever
-  // mounts once at the layout root (see NotificationTray.tsx), so in
-  // practice that's app teardown, but it's a real leak otherwise.
+  // The display timer belongs to whichever notification is *on screen*, not
+  // to each one from the moment it's queued - otherwise two pushed on the
+  // same check (say a calendar reminder and a rain alert) would both start
+  // counting down together, and the second would expire unseen while the
+  // first was still showing. Keyed on the head's identity: filter() keeps
+  // object references, so this only re-arms when the head actually changes.
+  const current = active[0];
   useEffect(() => {
-    const timersMap = timers.current;
-    return () => timersMap.forEach((timer) => clearTimeout(timer));
-  }, []);
+    if (!current) return;
+    const timer = setTimeout(() => dismiss(current.id), current.displayMs ?? DEFAULT_DISPLAY_MS);
+    return () => clearTimeout(timer);
+  }, [current, dismiss]);
 
   useCalendarReminders(push);
   useRainAlerts(push);

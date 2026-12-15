@@ -9,14 +9,17 @@ import { fetchSpotifyNowPlaying } from "@/lib/spotify";
 // tabs, or a revalidation racing a scheduled poll) into one upstream
 // Spotify call - not stretching freshness, unlike weather/calendar/fitbit's
 // much longer TTLs. This also makes token refresh-at-expiry safe from a
-// thundering herd for free: only one fetchSpotifyNowPlaying() (and so one
-// getSpotifyAccessToken()) runs per 3s window process-wide, so lib/spotify.ts
-// itself needs no locking of its own.
+// thundering herd for free: cachedFetch coalesces concurrent misses, so only
+// one fetchSpotifyNowPlaying() (and so one getSpotifyAccessToken()) is ever
+// in flight process-wide, and lib/spotify.ts needs no locking of its own.
 const REVALIDATE_SECONDS = 3;
 
 export async function GET() {
   try {
-    const data = await cachedFetch("spotify:now-playing", REVALIDATE_SECONDS, fetchSpotifyNowPlaying);
+    // No stale fallback: replaying a minutes-old track as "now playing"
+    // would be wrong, and SpotifyView relies on seeing `error` to know the
+    // state is unknown (vs. genuinely stopped).
+    const data = await cachedFetch("spotify:now-playing", REVALIDATE_SECONDS, fetchSpotifyNowPlaying, { staleSeconds: 0 });
     return NextResponse.json(data);
   } catch (err) {
     // Upstream/refresh failure (missing/invalid credentials, cache file

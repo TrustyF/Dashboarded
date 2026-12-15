@@ -1,0 +1,111 @@
+@use "../../app/variables" as t
+
+// Every design's body fills the whole card (there's no header), with the
+// line (.line, flex:1) taking whatever height the text leaves - the card's
+// height is set by HomeView's Steps/Stocks slot, not by this content.
+.body
+  display: flex
+  flex-flow: column
+  gap: 0.35em
+  flex: 1
+  width: 100%
+  min-height: 0
+
+.line
+  flex: 1
+  width: 100%
+  min-height: 2em
+
+.headline
+  display: flex
+  align-items: center
+  gap: 0.7em
+  min-width: 0
+
+.sub
+  font-size: 0.8rem
+  color: t.$text-muted
+
+.hint
+  margin: auto 0
+  font-size: 0.85rem
+  color: t.$text-muted
+
+// "tickers": equal-width tiles side by side, divided by hairlines.
+.tickers
+  display: flex
+  flex: 1
+  width: 100%
+  min-height: 0
+
+.tile
+  display: flex
+  flex-flow: column
+  gap: 0.2em
+  flex: 1 1 0
+  min-width: 0
+  padding: 0 0.7em
+  font-variant-numeric: tabular-nums
+
+  &:first-child
+    padding-left: 0
+
+  &:last-child
+    padding-right: 0
+
+  & + &
+    border-left: 1px solid t.$surface
+
+// min-height = .logo's height: tiles without a logo (ETFs) keep the same
+// header height, so prices and lines stay level across the row.
+.tileHeader
+  display: flex
+  align-items: center
+  gap: 0.35em
+  min-width: 0
+  min-height: 1.2em
+
+.symbol
+  font-size: 0.75rem
+  font-weight: 600
+  color: t.$text-muted
+
+.tilePrice
+  font-size: 1.05rem
+  font-weight: 500
+
+// "featured". line-height 1.3, not globals.sass's 1: overflow:hidden (for
+// the ellipsis) would otherwise clip descenders like g/y/p.
+.featuredName
+  font-weight: 500
+  line-height: 1.3
+  white-space: nowrap
+  overflow: hidden
+  text-overflow: ellipsis
+  min-width: 0
+
+// Size mirrored by .tileHeader's min-height - change both together.
+.logo
+  width: 1.2em
+  height: 1.2em
+  flex-shrink: 0
+  border-radius: 0.3em
+  object-fit: cover
+
+.logoLarge
+  width: 1.8em
+  height: 1.8em
+  border-radius: 0.45em
+
+.up
+  color: t.$good
+  font-size: 0.85rem
+
+.down
+  color: t.$bad
+  font-size: 0.85rem
+
+// Same "too small to matter" grey as the Stocks page (lib/stocks.ts).
+.flat
+  color: t.$text-muted
+  font-size: 0.85rem

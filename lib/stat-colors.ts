@@ -25,8 +25,15 @@ const STAT_HUES = {
     cpu: 30,
     ram: 100,
     undervoltage: 345,
+    stockUp: 140,
+    stockDown: 350,
 } as const;
 
-export const STAT_COLORS: Record<keyof typeof STAT_HUES, string> = Object.fromEntries(
-    Object.entries(STAT_HUES).map(([name, hue]) => [name, hslToHex(hue, STAT_SATURATION, STAT_LIGHTNESS)]),
-) as Record<keyof typeof STAT_HUES, string>;
+export const STAT_COLORS: Record<keyof typeof STAT_HUES | "stockFlat", string> = {
+    ...(Object.fromEntries(
+        Object.entries(STAT_HUES).map(([name, hue]) => [name, hslToHex(hue, STAT_SATURATION, STAT_LIGHTNESS)]),
+    ) as Record<keyof typeof STAT_HUES, string>),
+    // Stock line on a small-move day (lib/stocks.ts's isSmallMove) - no hue,
+    // just _variables.sass's $text-muted, matching DiffPill's neutral grey.
+    stockFlat: "#9aa0a6",
+};

@@ -13,7 +13,7 @@ export const LINKS: NavLink[] = [
   { href: "/weather", icon: "bi-cloud-fill", iconInactive: "bi-cloud", label: "Weather" },
   { href: "/spotify", icon: "bi-music-note", iconInactive: "bi-music-note", label: "Spotify" },
   { href: "/health", icon: "bi-lungs-fill", iconInactive: "bi-lungs", label: "Health" },
-  { href: "/sensors", icon: "bi-thermometer-high", iconInactive: "bi-thermometer-low", label: "Sensors" },
+  { href: "/stocks", icon: "bi-graph-up-arrow", iconInactive: "bi-graph-up", label: "Stocks" },
   { href: "/system", icon: "bi-hdd-network-fill", iconInactive: "bi-hdd-network", label: "System" },
   { href: "/settings", icon: "bi-gear-fill", iconInactive: "bi-gear", label: "Settings" },
 ];

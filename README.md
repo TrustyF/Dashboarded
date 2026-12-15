@@ -16,12 +16,12 @@ See `MIGRATION_PLAN.md` for the full writeup. Quick orientation:
 ## Local dev (no Docker)
 
 ```sh
-cp .env.local.example .env.local.local   # fill in real values
+cp .env.example .env.local   # fill in real values
 npm install
 npm run dev
 ```
 
-`vitals` and `settings/toggle-brightness` will fail gracefully off-Pi (no
+`vitals` and `settings/brightness` will fail gracefully off-Pi (no
 `/sys/class/thermal`, no `vcgencmd`, no `brightnessctl`) rather than crashing.
 `sensor_poller/poll.py` falls back to randomized readings off-Pi the same way the
 original Flask code did when `adafruit_dht` failed to import.

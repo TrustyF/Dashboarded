@@ -38,7 +38,7 @@ services:
       - dashboard-sensor:/data/sensor:ro
       # CPU temp needs host access - read-only.
       - /sys/class/thermal:/sys/class/thermal:ro
-      # Read-write for /api/settings/toggle-brightness (brightnessctl). Write
+      # Read-write for /api/settings/brightness (brightnessctl). Write
       # access also relies on the backlight sysfs path being group-owned
       # "video" on the host with GID 44 (Debian's default, and Raspberry Pi
       # OS's too) - the Dockerfile adds the non-root nextjs user to that same

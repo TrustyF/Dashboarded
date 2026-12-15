@@ -3,7 +3,6 @@
 import dynamic from "next/dynamic";
 import { useSensorHistory, useWeather } from "@/lib/hooks";
 import { netChange, uvCategory, uvIcon } from "@/lib/weather-metrics";
-import { CODE_MAP } from "@/components/weather/WeatherSummary";
 import StatCard from "@/components/stats/StatCard";
 import { STAT_COLORS } from "@/lib/stat-colors";
 import styles from "./WeatherView.module.sass";
@@ -29,8 +28,6 @@ export default function WeatherView() {
 
   const { current, hourly, daily } = data;
   const uvIndex = Math.round(current.uv_index);
-  const [conditionTitle, conditionIcon] = CODE_MAP[current.weather_code] ?? CODE_MAP[999];
-  const conditionIconSrc = conditionIcon !== "undefined" ? `/assets/weather/icons/v1/${conditionIcon}.png` : undefined;
 
   // hourly.* is forward-looking only (forecast, not history), so "next 4
   // hours" for the stat cards means the nearest 4 hours of forecast - the

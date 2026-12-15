@@ -1,0 +1,64 @@
+@use "../../variables" as v
+
+// Rows share the height the page header leaves; each card's line (.trend,
+// flex:1) grows into whatever its text doesn't use.
+.grid
+  display: grid
+  grid-template-columns: repeat(var(--columns, 4), minmax(0, 1fr))
+  grid-auto-rows: minmax(0, 1fr)
+  gap: 1em
+  flex: 1
+  min-height: 0
+
+.cell
+  min-width: 0
+  min-height: 0
+
+.card
+  height: 100%
+  padding: 1em 1.2em
+  gap: 0.2em
+
+// Logo + name. The logo (or its empty stand-in) is always there, so every
+// card's header is the same height.
+.header
+  display: flex
+  align-items: center
+  gap: 0.55em
+  width: 100%
+  min-width: 0
+
+// line-height 1.3, not globals.sass's 1: the overflow:hidden the ellipsis
+// needs would otherwise clip descenders (g/y/p).
+.name
+  min-width: 0
+  font-size: 0.95rem
+  line-height: 1.3
+  color: v.$text-muted
+  white-space: nowrap
+  overflow: hidden
+  text-overflow: ellipsis
+
+// Price left, % pushed right on the same baseline.
+.figures
+  display: flex
+  align-items: baseline
+  justify-content: space-between
+  gap: 0.75em
+  width: 100%
+  font-variant-numeric: tabular-nums
+
+.change
+  font-size: 1.1rem
+  font-weight: 600
+  white-space: nowrap
+
+.trend
+  width: 100%
+  flex: 1
+  min-height: 2.5em
+  margin-top: 0.5em
+
+.error
+  font-size: 0.85rem
+  color: v.$bad

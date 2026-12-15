@@ -1,0 +1,89 @@
+@use "../../variables" as v
+
+// One panel holding every row; rows share its height equally, so 5 tickers
+// get tall roomy rows and 10 still fit the 720px screen.
+.list
+  flex: 1
+  min-height: 0
+  padding: 0.4em 1.6em
+  gap: 0
+  align-items: stretch
+
+// Fixed columns: logo+name | line | price | chip. The line column is the
+// flexible one; price and chip are fixed so they align down the list.
+.row
+  display: grid
+  grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr) 8.5em 6em
+  align-items: center
+  gap: 2em
+  flex: 1
+  min-height: 0
+  padding: 0.5em 0
+
+  & + &
+    border-top: 1px solid rgba(255, 255, 255, 0.06)
+
+// Tickers without a logo get StockLogo's empty box, so names still line up.
+.who
+  display: flex
+  align-items: center
+  gap: 0.8em
+  min-width: 0
+
+.ident
+  display: flex
+  flex-flow: column
+  gap: 0.15em
+  min-width: 0
+
+// line-height 1.3, not globals.sass's 1: the overflow:hidden the ellipsis
+// needs would otherwise clip descenders (g/y/p).
+.name
+  font-size: 1.15rem
+  font-weight: 500
+  line-height: 1.3
+  white-space: nowrap
+  overflow: hidden
+  text-overflow: ellipsis
+
+.symbol
+  font-size: 0.8rem
+  color: v.$text-muted
+  letter-spacing: 0.03em
+
+// The sparkline is height:100% of this. Fixed rather than a % of the row: a
+// calm gesture even in tall rows, and it still fits ten rows on 720px.
+.trend
+  height: 2.6em
+  min-width: 0
+
+.price
+  justify-self: end
+  font-size: 1.3rem
+  font-weight: 500
+  font-variant-numeric: tabular-nums
+  white-space: nowrap
+
+.currency
+  margin-left: 0.3em
+  font-size: 0.7rem
+  color: v.$text-muted
+
+// Tinted, not solid: the move's color as text over a faint wash of itself -
+// readable, but quieter than a block of saturated green/red per row.
+.chip
+  justify-self: stretch
+  text-align: center
+  padding: 0.35em 0
+  border-radius: 0.5em
+  font-size: 1rem
+  font-weight: 600
+  font-variant-numeric: tabular-nums
+  color: var(--move)
+  background: color-mix(in srgb, var(--move) 18%, transparent)
+
+.error
+  grid-column: span 2
+  justify-self: end
+  font-size: 0.85rem
+  color: v.$bad

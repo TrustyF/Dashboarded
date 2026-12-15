@@ -18,7 +18,7 @@ import os
 import random
 import time
 from collections import deque
-from datetime import datetime
+from datetime import datetime, timezone
 from pathlib import Path
 
 logging.basicConfig(level=logging.INFO, format="%(asctime)s - %(levelname)s - %(message)s")
@@ -39,7 +39,10 @@ try:
     import board
     import adafruit_dht
 
-    dht_device = adafruit_dht.DHT22(board.D4, use_pulseio=False)
+    def make_device():
+        return adafruit_dht.DHT22(board.D4, use_pulseio=False)
+
+    dht_device = make_device()
     logger.info("adafruit_dht loaded, reading from GPIO4")
 except Exception as e:
     # Logging the actual exception (not just a generic message) matters here -
@@ -51,6 +54,7 @@ except Exception as e:
 
 
 def read_sensor():
+    global dht_device
     if dht_device is None:
         return random.randint(0, 50), random.randint(20, 80)
 
@@ -68,23 +72,51 @@ def read_sensor():
                 dht_device.exit()
             except Exception:
                 pass
+            # Actually replace the device - exit() alone leaves the dead
+            # handle in place, so every later read would hit the same error
+            # (null readings until the container restarted).
+            try:
+                dht_device = make_device()
+            except Exception:
+                logger.exception("reinitialization failed, will retry next poll")
             break
 
     return None, None
 
 
+def load_history():
+    """Seed the rolling history from the last file written, so a container
+    restart/redeploy doesn't wipe the charts back to empty."""
+    try:
+        saved = json.loads(DATA_PATH.read_text())
+        temp, humidity, times = saved["temp"], saved["humidity"], saved["time"]
+        if len(temp) == len(humidity) == len(times):
+            logger.info("resuming from %s saved readings", len(times))
+            return temp, humidity, times
+    except FileNotFoundError:
+        pass
+    except Exception:
+        logger.exception("couldn't read saved history, starting empty")
+    return [], [], []
+
+
 def main():
     DATA_PATH.parent.mkdir(parents=True, exist_ok=True)
 
-    temp_history = deque(maxlen=HISTORY_LENGTH)
-    humidity_history = deque(maxlen=HISTORY_LENGTH)
-    time_history = deque(maxlen=HISTORY_LENGTH)
+    saved_temp, saved_humidity, saved_time = load_history()
+    temp_history = deque(saved_temp, maxlen=HISTORY_LENGTH)
+    humidity_history = deque(saved_humidity, maxlen=HISTORY_LENGTH)
+    time_history = deque(saved_time, maxlen=HISTORY_LENGTH)
 
     logger.info("starting poll loop, writing to %s every %ss", DATA_PATH, POLL_INTERVAL_SECONDS)
 
     while True:
         t, h = read_sensor()
-        now = datetime.now().isoformat()
+        # Timezone-aware UTC ("...+00:00"). A naive datetime.now() is written
+        # in whatever TZ the container has (UTC - none is set for this
+        # service), and browsers parse a zone-less ISO string as *local*
+        # time, which skewed every timestamp by the UTC offset.
+        now = datetime.now(timezone.utc).isoformat(timespec="seconds")
 
         temp_history.append(t)
         humidity_history.append(h)

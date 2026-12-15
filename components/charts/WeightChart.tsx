@@ -36,8 +36,7 @@ type Props = {
 
 // Replaces components/fitbit/WeightGraph.vue. BMI is still left off the chart
 // (fetched only for the summary numbers, same as the original) - fat% plots
-// alongside weight on its own axis, same dual-axis pattern as
-// SensorHistoryChart's temp/humidity. Steps get a third axis (own scale,
+// alongside weight on its own axis (dual-axis). Steps get a third axis (own scale,
 // capped well above real step counts) since step counts are orders of
 // magnitude bigger than weight/fat and would flatten those lines if shared.
 export default function WeightChart({weight, fat, steps}: Props) {

@@ -1,0 +1,8 @@
+// Logos are square tiles with their own background, so they only need
+// app-icon rounding - no backing plate to keep dark logos visible. Size is
+// set inline per layout (StockLogo's `size`).
+.logo
+  display: block
+  flex-shrink: 0
+  border-radius: 25%
+  object-fit: cover

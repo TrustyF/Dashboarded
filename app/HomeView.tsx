@@ -1,23 +1,25 @@
 "use client";
 
-import {useCalendar, useLiveStreamCard, useFitbit, useSensorHistory, useWeather} from "@/lib/hooks";
+import {useEffect, useState} from "react";
+import {useCalendar, useLiveStreamCard, useFitbit, useSensorHistory, useStocks, useWeather} from "@/lib/hooks";
+import {useHomeStockWidget} from "@/lib/home-stock-widget";
+import {useTap} from "@/lib/use-tap";
+import HomeStockWidget from "@/components/stocks/HomeStockWidget";
 import {netChange, uvCategory, uvIcon} from "@/lib/weather-metrics";
-import {goalProgressPercent} from "@/lib/fitbit-metrics";
-import {CODE_MAP} from "@/components/weather/WeatherSummary";
 import Clock from "@/components/clock/Clock";
 import WeatherSummary from "@/components/weather/WeatherSummary";
 import CalendarTimeline from "@/components/calendar/CalendarTimeline";
 import CalendarGrid from "@/components/calendar/CalendarGrid";
 import StatCard from "@/components/stats/StatCard";
 import StatCardShell from "@/components/stats/StatCardShell";
-import StepRings, {STEPS_GOAL} from "@/components/stats/StepRings";
+import StepRings from "@/components/stats/StepRings";
 import {STAT_COLORS} from "@/lib/stat-colors";
 import {formatLiveDuration} from "@/lib/stream";
 import {movingAverageNullable} from "@/lib/moving-average";
 import styles from "./HomeView.module.sass";
 
-// Same 5-reading window as SensorHistoryChart.tsx (50s either side of noise
-// without smearing out real swings, at poll.py's 10s poll interval).
+// Smooths out sensor noise without smearing out real swings, at poll.py's
+// 10s poll interval.
 const SENSOR_SMOOTHING_WINDOW_READINGS = 10;
 
 // Smallest vertical range (°C) the indoor sparkline will show. Auto-scaling
@@ -66,9 +68,6 @@ export default function HomeView() {
     // cards - see app/weather/WeatherView.tsx for why this isn't a history window.
     const nextFourHours = <T, >(arr: T[] | undefined) => (arr ?? []).slice(0, 5);
 
-    const [conditionTitle, conditionIcon] = CODE_MAP[current?.weather_code ?? 999] ?? CODE_MAP[999];
-    const conditionIconSrc = conditionIcon !== "undefined" ? `/assets/weather/icons/v1/${conditionIcon}.png` : undefined;
-
     const uvIndex = current?.uv_index != null ? Math.round(current.uv_index) : null;
 
     // Same "negligible" threshold as WeatherView's daily-chart precipitation
@@ -84,6 +83,27 @@ export default function HomeView() {
     // DailyTempChart relies on.
     const todayHigh = daily?.temperature_2m_max?.[0];
     const todayCode = daily?.weather_code?.[0];
+
+    // Steps/Stocks box: Stocks while the US market is open, Steps otherwise.
+    // A tap flips it and that choice holds until the market next opens or
+    // closes, then the automatic choice takes over again. Never switches to
+    // Stocks when there's nothing to show (unconfigured, no quotes yet).
+    const {data: stocks} = useStocks();
+    const stockWidget = useHomeStockWidget();
+    const stocksAvailable = !!stocks?.configured && stocks.quotes.some((q) => q.price != null);
+    const marketOpen = stocks?.quotes.some((q) => q.marketOpen) ?? false;
+    const [override, setOverride] = useState<{ show: "steps" | "stocks"; marketOpen: boolean } | null>(null);
+    // Drop the override at every open/close. The marketOpen comparison below
+    // already ignores a stale one in the render before this effect runs -
+    // clearing it also stops it reviving when the state flips back tomorrow.
+    useEffect(() => setOverride(null), [marketOpen]);
+    const automatic = marketOpen ? "stocks" : "steps";
+    const showing = !stocksAvailable
+        ? "steps"
+        : override && override.marketOpen === marketOpen ? override.show : automatic;
+    const slotTap = useTap(() => {
+        if (stocksAvailable) setOverride({show: showing === "stocks" ? "steps" : "stocks", marketOpen});
+    });
 
     return (
         <div className={styles.wrapper}>
@@ -101,19 +121,33 @@ export default function HomeView() {
                     />
                 </StatCardShell>
 
-                <StatCard
-
-                    className={styles.stepsCard}
-                    label="Steps"
-                    value={null}
-                    valueSize={1}
-                    unit="%"
-                    diff={null}
-                    color={STAT_COLORS.steps}
-                    sparkline={fitbit?.steps?.map((p: { value: number | null }) => p.value) ?? []}
-                    goodDirection="up"
-                    visual={fitbit?.steps && <StepRings days={fitbit.steps} color={STAT_COLORS.stepsRing}/>}
-                />
+                {/* Steps/Stocks share this box (see the slot logic above).
+                    Both faces stay rendered in one grid cell - the hidden
+                    one invisible, not removed - so the box is always sized
+                    to the taller face and the row never jumps on a switch;
+                    it also keeps the hidden face's chart measured at its
+                    real size, ready to fade in. */}
+                <div className={styles.stepsSlot} {...slotTap}>
+                    <StatCard
+                        className={showing === "steps" ? styles.slotFace : `${styles.slotFace} ${styles.slotHidden}`}
+                        label="Steps"
+                        value={null}
+                        valueSize={1}
+                        unit="%"
+                        diff={null}
+                        color={STAT_COLORS.steps}
+                        sparkline={fitbit?.steps?.map((p: { value: number | null }) => p.value) ?? []}
+                        goodDirection="up"
+                        visual={fitbit?.steps && <StepRings days={fitbit.steps} color={STAT_COLORS.stepsRing}/>}
+                    />
+                    {stocksAvailable && (
+                        <HomeStockWidget
+                            className={showing === "stocks" ? styles.slotFace : `${styles.slotFace} ${styles.slotHidden}`}
+                            variant={stockWidget}
+                            quotes={stocks!.quotes}
+                        />
+                    )}
+                </div>
             </div>
 
             <div className={styles.footer}>

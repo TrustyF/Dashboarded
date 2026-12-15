@@ -23,14 +23,23 @@ export type VitalsHistory = {
   underVoltageNow: boolean[];
 };
 
-const history: VitalsHistory = {
+// On globalThis, not a module variable: Next bundles instrumentation.ts
+// (which starts the sampler at boot) and the API routes separately, each
+// with its own copy of this module - with module-level state the sampler
+// filled instrumentation's copy while /api/vitals/history read an empty one.
+// globalThis is the one object both copies share.
+const g = globalThis as unknown as {
+  __vitalsHistory?: VitalsHistory;
+  __vitalsHistoryTimer?: ReturnType<typeof setInterval>;
+};
+const history: VitalsHistory = (g.__vitalsHistory ??= {
   time: [],
   tempC: [],
   armClockMhz: [],
   cpuPercent: [],
   ramPercent: [],
   underVoltageNow: [],
-};
+});
 
 function push<T>(arr: T[], value: T) {
   arr.push(value);
@@ -59,8 +68,8 @@ async function sampleOnce() {
 // guard that actually keeps this a singleton in dev. In production there's
 // exactly one evaluation of this module anyway (see Dockerfile's `node
 // server.js` - a single long-lived process, no clustering), so the guard
-// is a no-op there.
-const g = globalThis as unknown as { __vitalsHistoryTimer?: ReturnType<typeof setInterval> };
+// is a no-op there. (It also makes the timer one per process across the
+// instrumentation/route module copies described above.)
 if (!g.__vitalsHistoryTimer) {
   sampleOnce();
   g.__vitalsHistoryTimer = setInterval(sampleOnce, SAMPLE_INTERVAL_MS);

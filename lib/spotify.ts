@@ -1,4 +1,4 @@
-import { readFile, writeFile } from "node:fs/promises";
+import { readFile, rename, writeFile } from "node:fs/promises";
 
 // Ported from dashboard_server/flask_blueprints/spotify_bp.py (via the old
 // app/api/spotify/token/route.ts, now folded in here). spotipy has no direct
@@ -36,8 +36,20 @@ async function readCache(): Promise<CachedToken> {
   }
 }
 
+// Write-then-rename so a crash/power cut mid-write can never leave a
+// truncated cache file - that would lose the refresh token and need a full
+// re-bootstrap from a machine with a browser. Falls back to an in-place write
+// if the temp file can't be created (that needs write access to the token
+// *directory*, which the volume may only grant on the file itself).
 async function writeCache(token: CachedToken) {
-  await writeFile(CACHE_PATH, JSON.stringify(token));
+  const json = JSON.stringify(token);
+  const tmp = `${CACHE_PATH}.tmp`;
+  try {
+    await writeFile(tmp, json);
+    await rename(tmp, CACHE_PATH);
+  } catch {
+    await writeFile(CACHE_PATH, json);
+  }
 }
 
 export async function getSpotifyAccessToken(): Promise<string> {

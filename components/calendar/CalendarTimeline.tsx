@@ -12,6 +12,8 @@ export type CalendarEvent = {
   id: string;
   name: string;
   date: string;
+  // When the event finishes (exclusive) - null/absent if Google gave none.
+  end?: string | null;
   colorId?: string | number | null;
   // Owning calendar's color, hex - fallback for events without their own
   // colorId override. See app/api/calendar/route.ts's getCalendarColor.
@@ -127,7 +129,11 @@ export default function CalendarTimeline({ events }: { events: CalendarEvent[] }
   const tick = useTick(60_000);
 
   const { todayEvents, laterEvents, countdowns } = useMemo(() => {
-    const shown = events.slice(0, 200);
+    // The server caches events for an hour, so its list can still hold
+    // events that have finished since - drop those here (re-evaluated every
+    // tick) rather than leaving them stuck on "Now" until the next refetch.
+    const now = Date.now();
+    const shown = events.filter((e) => !e.end || new Date(e.end).getTime() > now).slice(0, 200);
     const countdowns = new Map(shown.map((e) => [e.id, describeCountdown(e.date, e.allDay)]));
     const todayEvents = shown.filter((e) => countdowns.get(e.id)!.days === 0);
     // Recurring events are only worth surfacing on the day they're actually

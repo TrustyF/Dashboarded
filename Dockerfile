@@ -34,7 +34,7 @@ FROM node:22-bookworm-slim AS runner
 WORKDIR /app
 ENV NODE_ENV=production
 
-# brightnessctl backs /api/settings/toggle-brightness - writes through the
+# brightnessctl backs /api/settings/brightness - writes through the
 # /sys/class/backlight mount from docker-compose.yml. On Debian that path is
 # typically group-owned "video", so nextjs joins that group (rather than
 # running the whole container as root) to get write access to it.

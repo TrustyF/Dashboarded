@@ -31,16 +31,21 @@ type StepsRollupPoint = {
   steps?: { countSum: string };
 };
 
-async function queryDataPoints<T>(dataType: string, accessToken: string, pageSize: number): Promise<T[]> {
+// Upstream failures throw (rather than returning []) so they're never cached
+// as "no data" - cachedFetch retries next time and serves the last good
+// value meanwhile.
+async function throwUpstream(what: string, res: Response): Promise<never> {
+  console.error(`[fitbit] ${what} failed: ${res.status} ${await res.text()}`);
+  if (res.status === 429) throw new Error("rate-limited");
+  if (res.status === 401 || res.status === 403) throw new Error("invalid-credentials");
+  throw new Error("upstream-error");
+}
+
+async function queryDataPoints<T>(dataType: string, pageSize: number): Promise<T[]> {
   return cachedFetch(`fitbit:${dataType}`, REVALIDATE_SECONDS, async () => {
     const url = `https://health.googleapis.com/v4/users/me/dataTypes/${dataType}/dataPoints?pageSize=${pageSize}`;
-    const res = await fetch(url, { headers: { Authorization: `Bearer ${accessToken}` } });
-
-    if (!res.ok) {
-      console.error(`[fitbit] ${dataType} dataPoints failed: ${res.status} ${await res.text()}`);
-      if (res.status === 429) throw new Error("rate-limited");
-      return [];
-    }
+    const res = await fetch(url, { headers: { Authorization: `Bearer ${await getAccessToken()}` } });
+    if (!res.ok) await throwUpstream(`${dataType} dataPoints`, res);
 
     const json = await res.json();
     return (json.dataPoints ?? []) as T[];
@@ -55,10 +60,9 @@ const MEASUREMENT_PAGE_SIZE = 200;
 
 async function queryMeasurement(
   dataType: "weight" | "body-fat",
-  accessToken: string,
   cutoff: Date
 ): Promise<Array<{ dateTime: string; value: number | null }>> {
-  const points = await queryDataPoints<WeightPoint>(dataType, accessToken, MEASUREMENT_PAGE_SIZE);
+  const points = await queryDataPoints<WeightPoint>(dataType, MEASUREMENT_PAGE_SIZE);
   const out: Array<{ dateTime: string; value: number }> = [];
 
   for (const point of points) {
@@ -86,21 +90,17 @@ type StepsWeek = Array<{ dateTime: string; value: number }>;
 // callers below go through cachedFetch instead, each with its own key
 // (chosen so the cache rotates on its own rather than growing unbounded -
 // see the comment on each caller).
-async function fetchStepsRollup(accessToken: string, start: Date, end: Date): Promise<Map<string, number>> {
+async function fetchStepsRollup(start: Date, end: Date): Promise<Map<string, number>> {
   const res = await fetch("https://health.googleapis.com/v4/users/me/dataTypes/steps/dataPoints:dailyRollUp", {
     method: "POST",
-    headers: { Authorization: `Bearer ${accessToken}`, "Content-Type": "application/json" },
+    headers: { Authorization: `Bearer ${await getAccessToken()}`, "Content-Type": "application/json" },
     body: JSON.stringify({
       range: { start: { date: toCivilDate(start) }, end: { date: toCivilDate(end) } },
       windowSizeDays: 1,
     }),
   });
 
-  if (!res.ok) {
-    console.error(`[fitbit] steps dailyRollUp failed: ${res.status} ${await res.text()}`);
-    if (res.status === 429) throw new Error("rate-limited");
-    return new Map();
-  }
+  if (!res.ok) await throwUpstream("steps dailyRollUp", res);
 
   const json = await res.json();
   const points = (json.rollupDataPoints ?? []) as StepsRollupPoint[];
@@ -123,14 +123,14 @@ function padDailySteps(start: Date, end: Date, byDate: Map<string, number>): Ste
 // Mon..Sun of the current week, for the "Steps (this week)" stat card and
 // its StepRings visual - both assume exactly 7 entries, so this stays fixed
 // regardless of the range selector (unlike queryStepsHistory below).
-async function querySteps(accessToken: string): Promise<StepsWeek> {
+async function querySteps(): Promise<StepsWeek> {
   const start = startOfWeek(new Date());
   const key = civilDateStr(toCivilDate(start), "");
 
   return cachedFetch(`fitbit:steps:${key}`, REVALIDATE_SECONDS, async () => {
     const end = new Date(start);
     end.setDate(start.getDate() + 7); // exclusive - covers Mon..Sun of this week
-    const byDate = await fetchStepsRollup(accessToken, start, end);
+    const byDate = await fetchStepsRollup(start, end);
     return padDailySteps(start, end, byDate);
   });
 }
@@ -163,7 +163,7 @@ function chunkRange(start: Date, end: Date, maxDays: number): Array<[Date, Date]
 // Daily steps for the trend chart, filtered down to the same cutoff as
 // weight/fat - so the range selector controls steps history too, instead of
 // it being stuck on the current week like the stat card above.
-async function queryStepsHistory(accessToken: string, cutoff: Date): Promise<StepsWeek> {
+async function queryStepsHistory(cutoff: Date): Promise<StepsWeek> {
   const end = new Date();
   end.setHours(0, 0, 0, 0);
   end.setDate(end.getDate() + 1); // exclusive - include today
@@ -177,7 +177,7 @@ async function queryStepsHistory(accessToken: string, cutoff: Date): Promise<Ste
 
   const all = await cachedFetch(`fitbit:steps:history:${key}`, REVALIDATE_SECONDS, async () => {
     const chunks = chunkRange(start, end, STEPS_ROLLUP_MAX_DAYS);
-    const maps = await Promise.all(chunks.map(([chunkStart, chunkEnd]) => fetchStepsRollup(accessToken, chunkStart, chunkEnd)));
+    const maps = await Promise.all(chunks.map(([chunkStart, chunkEnd]) => fetchStepsRollup(chunkStart, chunkEnd)));
     const byDate = new Map<string, number>();
     for (const map of maps) for (const [date, value] of map) byDate.set(date, value);
     return padDailySteps(start, end, byDate);
@@ -204,25 +204,26 @@ export async function GET(req: NextRequest) {
   let steps: Array<{ dateTime: string; value: number }>;
   let stepsHistory: Array<{ dateTime: string; value: number }>;
   try {
-    const accessToken = await getAccessToken();
     [weight, fat, steps, stepsHistory] = await Promise.all([
-      queryMeasurement("weight", accessToken, cutoff),
-      queryMeasurement("body-fat", accessToken, cutoff),
-      querySteps(accessToken),
-      queryStepsHistory(accessToken, cutoff),
+      queryMeasurement("weight", cutoff),
+      queryMeasurement("body-fat", cutoff),
+      querySteps(),
+      queryStepsHistory(cutoff),
     ]);
   } catch (err) {
     // Surface rate-limiting vs. invalid/expired credentials distinctly - both
     // used to collapse into "rate-limited", which made a bad client
     // id/secret or a revoked refresh token look identical to "try again
     // later" and impossible to diagnose from the UI alone.
-    if (err instanceof Error && err.message === "invalid-credentials") {
+    const message = err instanceof Error ? err.message : String(err);
+    if (message === "invalid-credentials") {
       return NextResponse.json({ error: "invalid-credentials" }, { status: 401 });
     }
-    if (!(err instanceof Error && err.message === "rate-limited")) {
-      console.error("[fitbit] unexpected error, reporting as rate-limited:", err);
+    if (message === "rate-limited") {
+      return NextResponse.json({ error: "rate-limited" }, { status: 429 });
     }
-    return NextResponse.json({ error: "rate-limited" }, { status: 429 });
+    if (message !== "upstream-error") console.error("[fitbit] unexpected error:", err);
+    return NextResponse.json({ error: "upstream-error" }, { status: 502 });
   }
 
   return NextResponse.json({ weight, fat, steps, stepsHistory });

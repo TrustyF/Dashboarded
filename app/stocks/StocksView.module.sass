@@ -1,0 +1,85 @@
+// Kiosk display is a fixed 1280x720 with no scroll - same constraint as
+// app/system/SystemView.module.sass. The layouts themselves (and their
+// styles) are in ./layouts/.
+@use "../variables" as v
+
+.wrapper
+  display: flex
+  flex-flow: column
+  justify-content: center
+  gap: 0.8em
+  height: 100vh
+  overflow: hidden
+  padding: 1em
+  width: 100vw
+  margin: 0 auto
+  box-sizing: border-box
+
+// One quiet text line, no card behind it - it frames the layout below
+// rather than competing with it.
+.header
+  display: flex
+  align-items: baseline
+  justify-content: space-between
+  gap: 2em
+  flex-shrink: 0
+  padding: 0 0.4em
+  font-size: 0.9rem
+  color: v.$text-muted
+
+.market
+  display: flex
+  align-items: center
+  gap: 0.5em
+
+.fixture
+  margin-left: 0.5em
+  padding: 0.1em 0.5em
+  border-radius: 0.4em
+  background: v.$surface
+  font-size: 0.8em
+
+.totals
+  display: flex
+  align-items: baseline
+  gap: 2em
+  font-variant-numeric: tabular-nums
+
+.stat
+  display: flex
+  align-items: baseline
+  gap: 0.5em
+
+.label
+  font-size: 0.75rem
+  text-transform: uppercase
+  letter-spacing: 0.05em
+
+.value
+  font-size: 1.05rem
+  font-weight: 600
+  color: v.$text
+
+.good
+  color: v.$good
+
+.bad
+  color: v.$bad
+
+.message
+  text-align: center
+  color: v.$text-muted
+
+// Market-state dot - a plain element, not an emoji, since the Pi has no
+// color-emoji font (see StatCardShell's `emoji` prop).
+.dot
+  display: inline-block
+  width: 0.5em
+  height: 0.5em
+  border-radius: 50%
+  background: v.$text-muted
+  opacity: 0.6
+
+.dotOpen
+  background: v.$good
+  opacity: 1

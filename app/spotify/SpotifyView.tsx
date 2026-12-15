@@ -1,8 +1,8 @@
 "use client";
 
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useSpotifyNowPlaying } from "@/lib/hooks";
-import { useActiveView } from "@/lib/active-view";
+import { useActiveView, useIdleHold, useNavHidden } from "@/lib/active-view";
 import ProgressBar from "./ProgressBar";
 import { useDeferredImageUrl } from "./useDeferredImageUrl";
 import { useCrossfadeLayers } from "./useCrossfadeLayers";
@@ -39,8 +39,15 @@ export default function SpotifyView() {
   // during an ongoing session would just get yanked right back at the next
   // track change. `undefined` (vs. `null`) tracks "haven't seen the first
   // poll yet" so booting the app doesn't itself count as either edge.
+  //
+  // A failed poll (`error` set, track null) is neither edge: the state is
+  // unknown, not stopped - treating it as stopped would yank the screen
+  // home on a transient Spotify/token hiccup and straight back on the next
+  // good poll. lastTrackId is left untouched so the real edge still fires
+  // once polls recover.
   const lastTrackId = useRef<string | null | undefined>(undefined);
   useEffect(() => {
+    if (error) return;
     const id = track?.id ?? null;
     if (lastTrackId.current === null && id !== null) {
       setActiveView("/spotify");
@@ -48,7 +55,22 @@ export default function SpotifyView() {
       setActiveView("/");
     }
     lastTrackId.current = id;
-  }, [track?.id, setActiveView]);
+  }, [track?.id, error, setActiveView]);
+
+  // Playing music is meant to stay up unattended - exempt this view from
+  // the idle return-to-Home while a track is on (lib/active-view.tsx).
+  useIdleHold("/spotify", Boolean(track));
+
+  // With nothing playing this page is just an empty screen - drop it from
+  // the nav pill and the swipe order until a track starts (the auto-switch
+  // above still brings it up then). Starts hidden, and a failed poll keeps
+  // the last known state rather than flickering the icon, for the same
+  // "unknown isn't stopped" reason as the auto-switch.
+  const [hasTrack, setHasTrack] = useState(false);
+  useEffect(() => {
+    if (!error) setHasTrack(Boolean(track));
+  }, [track, error]);
+  useNavHidden("/spotify", !hasTrack);
 
   const rawArtUrl = track?.album.images[1]?.url ?? track?.album.images[0]?.url;
   // Only fires the crossfade once the new art has actually finished loading

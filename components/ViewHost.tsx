@@ -7,7 +7,7 @@ import HomeView from "@/app/HomeView";
 import WeatherView from "@/app/weather/WeatherView";
 import SpotifyView from "@/app/spotify/SpotifyView";
 import HealthView from "@/app/health/HealthView";
-import SensorsView from "@/app/sensors/SensorsView";
+import StocksView from "@/app/stocks/StocksView";
 import SystemView from "@/app/system/SystemView";
 import SettingsView from "@/app/settings/SettingsView";
 
@@ -16,7 +16,7 @@ const VIEWS: Record<string, React.ComponentType> = {
   "/weather": WeatherView,
   "/spotify": SpotifyView,
   "/health": HealthView,
-  "/sensors": SensorsView,
+  "/stocks": StocksView,
   "/system": SystemView,
   "/settings": SettingsView,
 };

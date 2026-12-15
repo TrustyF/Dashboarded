@@ -89,7 +89,7 @@ export const NO_INTERACTION = {
 };
 
 // Spread into every animated chart's `option` (Sparkline.tsx,
-// DailyTempChart.tsx, WeightChart.tsx, SensorHistoryChart.tsx) -
+// DailyTempChart.tsx, WeightChart.tsx) -
 // "quadraticOut" is ECharts' own name for a decelerate-into-rest curve, the
 // same shape CSS calls "ease-out".
 export const EASE_OUT_ANIMATION = {

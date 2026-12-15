@@ -20,7 +20,7 @@
 
 // Time card: stretch the clock into the row beneath the label so its digits
 // scale to fill the tile's full height instead of sitting at their intrinsic
-// content size. min-width:0 lets it shrink with the row (like .stepsCard)
+// content size. min-width:0 lets it shrink with the row (like .stepsSlot)
 // instead of refusing to go below the digits' own min-content width, which
 // is what was pushing it past the card's edge.
 .clockCard
@@ -30,19 +30,37 @@
   > div:last-child
     flex: 1
 
-// Steps has grow priority (flex:1, basis 0%) and claims whatever width
-// .weatherCard doesn't need, same "one side grows, one side shrinks" split
-// as .subGrid/.calendarShell below.
-.stepsCard
+// The Steps/Stocks box has grow priority (flex:1, basis 0%) and claims
+// whatever width .weatherCard doesn't need, same "one side grows, one side
+// shrinks" split as .subGrid/.calendarShell below. Both faces sit in the
+// same grid cell, so the box is as tall as the taller one.
+.stepsSlot
   flex: 1 1 0%
   min-width: 0
+  display: grid
+
+  > *
+    grid-area: 1 / 1
+    min-width: 0
+
+// visibility (not display:none) so the hidden face keeps its size - both
+// for the shared cell's height and so its chart isn't measured at 0x0 -
+// and fades rather than pops. The visibility transition delays the hide
+// until the fade-out has finished.
+.slotFace
+  transition: opacity 0.4s ease, visibility 0.4s
+
+.slotHidden
+  opacity: 0
+  visibility: hidden
+  pointer-events: none
 
 // WeatherSummary centers itself in the space below the label instead of
 // sitting at its intrinsic content height, matching how .clockCard fills
 // its tile - same > div:last-child target since StatCardShell always
 // renders children after the optional label/icon topRow. flex:0 1 auto
 // sizes it to its own content and never grows past that, so it's the tile
-// that gives up width first (down to min-width:0) when .stepsCard grows.
+// that gives up width first (down to min-width:0) when .stepsSlot grows.
 .weatherCard
   flex: 0 1 auto
   min-width: 0
@@ -139,6 +157,7 @@
   width: 2.6em
   height: 2.6em
   object-fit: cover
+  border-radius: 50%
 
 .liveText
   flex: 1

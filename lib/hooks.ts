@@ -4,9 +4,32 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import useSWR from "swr";
 import type { NowPlaying } from "@/lib/spotify";
 import type { StreamStatus } from "@/lib/stream";
+import type { StocksStatus } from "@/lib/stocks";
 import { useActiveView } from "@/lib/active-view";
 
-const fetcher = (url: string) => fetch(url).then((res) => res.json());
+// Error thrown for non-2xx API responses. `info` is the parsed JSON body
+// (routes answer failures with e.g. { error: "rate-limited" }) when there
+// is one.
+export class FetchError extends Error {
+  constructor(
+    public status: number,
+    public info: { error?: string } | null
+  ) {
+    super(info?.error ?? `HTTP ${status}`);
+    this.name = "FetchError";
+  }
+}
+
+// Throws on non-2xx rather than resolving with the error body: SWR keeps the
+// last good `data` when a revalidation errors, so a wall display rides out
+// an upstream outage on its previous values instead of having them replaced
+// by an { error } object (and every card going blank) until it recovers.
+// Errors surface separately via each hook's `error`.
+async function fetcher(url: string) {
+  const res = await fetch(url);
+  if (!res.ok) throw new FetchError(res.status, await res.json().catch(() => null));
+  return res.json();
+}
 
 // Shared ticker for anything that needs to recheck a time-based condition on
 // its own cadence, independent of whatever SWR refresh interval the
@@ -37,16 +60,15 @@ export function useCalendar(limit = 100) {
   return useSWR(`/api/calendar?limit=${limit}`, fetcher, { refreshInterval: 60 * 60_000 });
 }
 
-export function useSensorCurrent() {
-  return useSWR("/api/sensors/current", fetcher, { refreshInterval: 10_000 });
-}
-
 export function useSensorHistory() {
   return useSWR("/api/sensors", fetcher, { refreshInterval: 10_000 });
 }
 
+// keepPreviousData: each range-selector button is its own SWR key, so without
+// it switching range would blank the Health page back to "Loading…" until
+// the new range arrives - this keeps the old chart up in the meantime.
 export function useFitbit(timeDelta = 300) {
-  return useSWR(`/api/fitbit?time_delta=${timeDelta}`, fetcher, { refreshInterval: 30 * 60_000 });
+  return useSWR(`/api/fitbit?time_delta=${timeDelta}`, fetcher, { refreshInterval: 30 * 60_000, keepPreviousData: true });
 }
 
 export function useVitals() {
@@ -78,8 +100,14 @@ export function useLiveStreamCard() {
   return { show: live.length > 0, live, now: Date.now() };
 }
 
+// Matches lib/stocks-history.ts's 1-min sampling. The route only reads that
+// sampler's memory, so polling it costs no Finnhub calls.
+export function useStocks() {
+  return useSWR<StocksStatus>("/api/stocks", fetcher, { refreshInterval: 60_000 });
+}
+
 export function useBrightness() {
-  return useSWR("/api/settings/toggle-brightness?toggle=state", fetcher);
+  return useSWR<{ brightness: number }>("/api/settings/brightness", fetcher);
 }
 
 // Steady cadence while something's playing - frequent enough to notice a

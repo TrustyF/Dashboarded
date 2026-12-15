@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import dynamic from "next/dynamic";
-import { useFitbit } from "@/lib/hooks";
+import { FetchError, useFitbit } from "@/lib/hooks";
 import { avgDiff, goalProgressPercent, lastValue } from "@/lib/fitbit-metrics";
 import StatCard from "@/components/stats/StatCard";
 import StepRings, { STEPS_GOAL } from "@/components/stats/StepRings";
@@ -18,18 +18,25 @@ const WeightChart = dynamic(() => import("@/components/charts/WeightChart"), { s
 
 // Google Fit/Health Connect style overview: quick-glance stat tiles up top,
 // the detailed trend chart underneath.
+// Only shown when there's no data at all to fall back on - once anything has
+// loaded, a failed refresh just leaves the last good values on screen.
+function errorMessage(error: unknown): string {
+  const code = error instanceof FetchError ? error.info?.error : undefined;
+  if (code === "invalid-credentials") return "Google Health credentials are invalid or expired - re-run the token bootstrap.";
+  if (code === "rate-limited") return "Google Health is rate-limiting requests right now - try again in a bit.";
+  return "Couldn't reach Google Health right now - retrying.";
+}
+
 export default function HealthView() {
   const [days, setDays] = useState(29);
-  const { data, isLoading } = useFitbit(days);
+  const { data, error, isLoading } = useFitbit(days);
 
   return (
     <div className={styles.wrapper}>
-      {isLoading ? (
+      {!data && isLoading ? (
         <p>Loading…</p>
-      ) : data?.error === "invalid-credentials" ? (
-        <p>Google Health credentials are invalid or expired - re-run the token bootstrap.</p>
-      ) : data?.error ? (
-        <p>Google Health is rate-limiting requests right now - try again in a bit.</p>
+      ) : !data && error ? (
+        <p>{errorMessage(error)}</p>
       ) : !data?.weight?.length ? (
         <p>No weight data for this range.</p>
       ) : (

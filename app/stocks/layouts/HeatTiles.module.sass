@@ -1,0 +1,65 @@
+@use "../../variables" as v
+
+.grid
+  display: grid
+  grid-template-columns: repeat(var(--columns, 4), minmax(0, 1fr))
+  grid-auto-rows: minmax(0, 1fr)
+  gap: 1em
+  flex: 1
+  min-height: 0
+
+// Background = the card color with --strength of the move's color mixed in
+// (set per tile in HeatTiles.tsx; 0% on small days = a plain card).
+.tile
+  display: flex
+  flex-flow: column
+  justify-content: space-between
+  min-width: 0
+  min-height: 0
+  padding: 1.1em 1.3em
+  border-radius: 1em
+  background: color-mix(in srgb, var(--move) var(--strength, 0%), v.$card-bg)
+  overflow: hidden
+
+// Logo + name; the logo's empty stand-in keeps logo-less tiles the same.
+.header
+  display: flex
+  align-items: center
+  gap: 0.6em
+  min-width: 0
+
+// line-height 1.3, not globals.sass's 1: the overflow:hidden the ellipsis
+// needs would otherwise clip descenders (g/y/p).
+.name
+  min-width: 0
+  font-size: 1.05rem
+  font-weight: 500
+  line-height: 1.3
+  white-space: nowrap
+  overflow: hidden
+  text-overflow: ellipsis
+
+.figures
+  display: flex
+  flex-flow: column
+  gap: 0.2em
+  font-variant-numeric: tabular-nums
+
+// White, not the move's color: the tile's tint already says up/down, and
+// green-on-green would lose contrast.
+.change
+  font-size: 2.6rem
+  font-weight: 600
+  line-height: 1.1
+  color: v.$text
+
+.price
+  font-size: 1rem
+  color: rgba(255, 255, 255, 0.7)
+
+.currency
+  font-size: 0.75em
+
+.error
+  font-size: 0.85rem
+  color: v.$bad

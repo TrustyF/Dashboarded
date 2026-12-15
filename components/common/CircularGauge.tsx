@@ -1,6 +1,6 @@
 "use client";
 
-import { CSSProperties, ReactNode, useEffect, useId, useState } from "react";
+import { ReactNode, useEffect, useId, useState } from "react";
 import styles from "./CircularGauge.module.sass";
 
 export type CircularGaugeProps = {

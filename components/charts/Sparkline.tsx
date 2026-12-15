@@ -17,17 +17,27 @@ type Props = {
   min?: number;
   max?: number;
   showPoints?: boolean;
+  // CSS height of the chart box - the stat-card default is a thin strip;
+  // the Stocks page's tiles want a taller line.
+  height?: string;
+  // ECharts curve tension, 0 (straight segments) to 1. Only rounds the
+  // corners - the line still passes through every point, so pair it with
+  // lib/moving-average.ts when the data itself is jittery.
+  smooth?: number;
+  // Tinted fill under the line (default on). Off for quieter layouts where
+  // many lines sit close together - the line alone carries the shape.
+  area?: boolean;
 };
 
 // Minimal axis-less trend line for a stat card - no grid, no tooltip, no
 // interaction chrome, just the shape of the trend in the metric's color.
-export default function Sparkline({ data, color, min, max, showPoints = false }: Props) {
+export default function Sparkline({ data, color, min, max, showPoints = false, height = "2.2em", smooth = 0.3, area = true }: Props) {
   // The wrapper reserves the chart's footprint immediately, so gating the
   // chart itself behind useChartMountSettled (see lib/echarts-setup.ts)
   // doesn't cause a layout shift once it mounts a couple frames later.
   const settled = useChartMountSettled();
   return (
-    <div style={{ height: "2.2em", width: "100%" }}>
+    <div style={{ height, width: "100%" }}>
       {settled && (
         <ReactEChartsCore
           echarts={echarts}
@@ -51,10 +61,10 @@ export default function Sparkline({ data, color, min, max, showPoints = false }:
                   showSymbol: showPoints,
                   symbolSize: 5,
                   itemStyle: { color },
-                  smooth: 0.3,
+                  smooth,
                   connectNulls: true,
                   lineStyle: { width: 2, color },
-                  areaStyle: { color, opacity: 0.15 },
+                  ...(area ? { areaStyle: { color, opacity: 0.15 } } : {}),
                 },
               ])
             ),

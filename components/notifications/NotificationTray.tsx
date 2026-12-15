@@ -10,7 +10,8 @@ export default function NotificationTray() {
     const {active, dismiss} = useNotificationCenter();
     // Full-screen means only one can be shown at a time - the rest just wait
     // their turn in `active` and take over automatically once this one is
-    // dismissed or times out (see lib/notifications.ts's DISPLAY_MS).
+    // dismissed or times out. Each one's display timer only starts once it
+    // reaches the front (see lib/notifications.ts's useNotificationCenter).
     const current = active[0];
 
     return (

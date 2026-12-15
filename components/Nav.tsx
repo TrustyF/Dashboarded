@@ -1,8 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { LINKS } from "@/lib/nav-links";
-import { useActiveView } from "@/lib/active-view";
+import { useActiveView, useNavLinks } from "@/lib/active-view";
 import styles from "./Nav.module.sass";
 
 // Port of NavOverlay.vue: a floating icon pill, hidden by default (kiosk-style,
@@ -35,6 +34,10 @@ const SWIPE_X_THRESHOLD_PX = 80;
 
 export default function Nav() {
   const { activeHref, setActiveView } = useActiveView();
+  // LINKS minus views that opted out (e.g. Spotify with nothing playing) -
+  // both the pill and the swipe order use it, so a swipe skips exactly the
+  // pages the pill doesn't show.
+  const links = useNavLinks();
   const [hidden, setHidden] = useState(true);
   const hideTimeout = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
   const pillRef = useRef<HTMLDivElement>(null);
@@ -98,13 +101,13 @@ export default function Nav() {
       const dy = e.clientY - g.startY;
       if (Math.abs(dx) < SWIPE_X_THRESHOLD_PX || Math.abs(dx) <= Math.abs(dy)) return;
 
-      const currentIndex = LINKS.findIndex((link) => link.href === activeHref);
+      const currentIndex = links.findIndex((link) => link.href === activeHref);
       if (currentIndex === -1) return;
 
       // Swiping left moves forward through the list (like turning a page),
       // swiping right moves back.
       const step = dx < 0 ? 1 : -1;
-      const target = LINKS[(currentIndex + step + LINKS.length) % LINKS.length];
+      const target = links[(currentIndex + step + links.length) % links.length];
       setActiveView(target.href);
     }
 
@@ -120,7 +123,7 @@ export default function Nav() {
       document.removeEventListener("pointerup", onPointerUp);
       document.removeEventListener("pointercancel", onPointerCancel);
     };
-  }, [activeHref, setActiveView]);
+  }, [activeHref, links, setActiveView]);
 
   return (
     <>
@@ -133,7 +136,7 @@ export default function Nav() {
       />
       <div className={styles.pill} data-hidden={hidden} ref={pillRef}>
         <nav className={styles.wrapper}>
-          {LINKS.map((link) => {
+          {links.map((link) => {
             const active = activeHref === link.href;
             return (
               <button

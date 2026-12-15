@@ -1,12 +1,22 @@
 import { readFile } from "node:fs/promises";
+import { cachedFetch } from "@/lib/api-cache";
 
 export const TOKEN_PATH = process.env.GOOGLE_HEALTH_TOKEN_PATH ?? "/data/tokens/google_health_token.json";
 export const CLIENT_ID = process.env.GOOGLE_CLIENT_ID ?? "";
 export const CLIENT_SECRET = process.env.GOOGLE_CLIENT_SECRET ?? "";
+// Google access tokens live 3600s - refresh a comfortable margin before that.
+const TOKEN_TTL_SECONDS = 50 * 60;
 
 export type CivilDate = { year: number; month: number; day: number };
 
-export async function getAccessToken(): Promise<string> {
+// Cached (and so shared across concurrent callers) instead of refreshed on
+// every request. Callers fetch it lazily inside their own cachedFetch
+// fetchers, so a request answered entirely from cache needs no token at all.
+export function getAccessToken(): Promise<string> {
+  return cachedFetch("google-health:token", TOKEN_TTL_SECONDS, refreshAccessToken, { staleSeconds: 0 });
+}
+
+async function refreshAccessToken(): Promise<string> {
   let refresh_token: string;
   try {
     const raw = await readFile(TOKEN_PATH, "utf-8");
