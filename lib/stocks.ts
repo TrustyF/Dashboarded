@@ -104,6 +104,20 @@ export function moveColor(changePercent: number | null): string {
   return (changePercent ?? 0) >= 0 ? STAT_COLORS.stockUp : STAT_COLORS.stockDown;
 }
 
+// "Heat" tint strength for a move - the % of its moveColor mixed into a
+// tile's background (Stocks page heat tiles, Home's heat widget): none on
+// small days, HEAT_MIN once a move clears SMALL_MOVE_PERCENT, deepening to
+// HEAT_MAX at a HEAT_FULL_AT% move - a 3% day is a big day for an index fund.
+const HEAT_MIN = 14;
+const HEAT_MAX = 38;
+const HEAT_FULL_AT = 3;
+
+export function heatStrength(changePercent: number | null): number {
+  if (isSmallMove(changePercent)) return 0;
+  const t = Math.min(Math.abs(changePercent ?? 0) / HEAT_FULL_AT, 1);
+  return Math.round(HEAT_MIN + t * (HEAT_MAX - HEAT_MIN));
+}
+
 // Prices under 1 (penny stocks, some FX) need more than 2 decimals to move.
 export function formatPrice(price: number): string {
   const digits = Math.abs(price) < 1 ? 4 : 2;

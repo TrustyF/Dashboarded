@@ -1,6 +1,6 @@
 "use client";
 
-import { formatPercentChange, formatPrice, isSmallMove, moveColor } from "@/lib/stocks";
+import { formatPercentChange, formatPrice, heatStrength, moveColor } from "@/lib/stocks";
 import { columnsFor, StockLogo, Tappable, type LayoutProps } from "./shared";
 import styles from "./HeatTiles.module.sass";
 
@@ -9,18 +9,7 @@ import styles from "./HeatTiles.module.sass";
 // from across the room; the price is secondary. Answers "how's the market
 // doing?" at a glance; the detail view (tap) has the line.
 
-// Tint strength (% of the move's color mixed into the card background):
-// starts at MIN once a move clears the small-move threshold, reaching MAX
-// at a FULL_AT% move - a 3% day is a big day for an index fund.
-const TINT_MIN = 14;
-const TINT_MAX = 38;
-const FULL_AT = 3;
-
-function tintStrength(changePercent: number | null): number {
-  if (isSmallMove(changePercent)) return 0;
-  const t = Math.min(Math.abs(changePercent ?? 0) / FULL_AT, 1);
-  return Math.round(TINT_MIN + t * (TINT_MAX - TINT_MIN));
-}
+// Tint strength: lib/stocks.ts's heatStrength, shared with Home's widget.
 
 export default function HeatTiles({ quotes, onOpen }: LayoutProps) {
   return (
@@ -31,7 +20,7 @@ export default function HeatTiles({ quotes, onOpen }: LayoutProps) {
           className={styles.tile}
           onTap={() => onOpen(q.symbol)}
           style={
-            { "--move": moveColor(q.changePercent), "--strength": `${tintStrength(q.changePercent)}%` } as React.CSSProperties
+            { "--move": moveColor(q.changePercent), "--strength": `${heatStrength(q.changePercent)}%` } as React.CSSProperties
           }
         >
           <div className={styles.header}>

@@ -123,10 +123,11 @@ export default function HomeView() {
 
                 {/* Steps/Stocks share this box (see the slot logic above).
                     Both faces stay rendered in one grid cell - the hidden
-                    one invisible, not removed - so the box is always sized
-                    to the taller face and the row never jumps on a switch;
-                    it also keeps the hidden face's chart measured at its
-                    real size, ready to fade in. */}
+                    one invisible, not removed - so the row never jumps on a
+                    switch, and the hidden face's chart stays measured at its
+                    real size, ready to fade in. The box's height comes from
+                    the Steps face only: the stock face is size-contained
+                    (.stockFace) and fills whatever that leaves. */}
                 <div className={styles.stepsSlot} {...slotTap}>
                     <StatCard
                         className={showing === "steps" ? styles.slotFace : `${styles.slotFace} ${styles.slotHidden}`}
@@ -142,7 +143,7 @@ export default function HomeView() {
                     />
                     {stocksAvailable && (
                         <HomeStockWidget
-                            className={showing === "stocks" ? styles.slotFace : `${styles.slotFace} ${styles.slotHidden}`}
+                            className={[styles.slotFace, styles.stockFace, showing === "stocks" ? "" : styles.slotHidden].filter(Boolean).join(" ")}
                             variant={stockWidget}
                             quotes={stocks!.quotes}
                         />

@@ -33,7 +33,7 @@
 // The Steps/Stocks box has grow priority (flex:1, basis 0%) and claims
 // whatever width .weatherCard doesn't need, same "one side grows, one side
 // shrinks" split as .subGrid/.calendarShell below. Both faces sit in the
-// same grid cell, so the box is as tall as the taller one.
+// same grid cell; only the Steps face sizes it (see .stockFace).
 .stepsSlot
   flex: 1 1 0%
   min-width: 0
@@ -42,6 +42,15 @@
   > *
     grid-area: 1 / 1
     min-width: 0
+
+// The stock face never sets the row's height: contain:size makes layout
+// treat it as empty when sizing, so the shared cell (and the whole top row)
+// is as tall as the Steps card / clock / weather make it, and the widget
+// just stretches to fill that (grid items stretch by default). Without it,
+// more tickers, logos or a taller design would push the row - and with it
+// the whole page below - down, even while Steps is the face showing.
+.stockFace
+  contain: size
 
 // visibility (not display:none) so the hidden face keeps its size - both
 // for the shared cell's height and so its chart isn't measured at 0x0 -

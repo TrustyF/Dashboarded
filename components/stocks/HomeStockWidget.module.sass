@@ -74,6 +74,98 @@
   font-size: 1.05rem
   font-weight: 500
 
+// "heat": a grid of tinted tiles filling the card. The column count is
+// picked in HomeStockWidget.tsx from the measured box (bestColumns); the
+// gap is set inline there too. Rows share the height, so the card - not
+// the tiles - decides the size.
+.heat
+  display: grid
+  grid-template-columns: repeat(var(--columns, 4), minmax(0, 1fr))
+  grid-auto-rows: minmax(0, 1fr)
+  flex: 1
+  width: 100%
+  min-height: 0
+
+// Background = a raised surface with --strength of the move's color mixed
+// in (set per tile; 0% on small days = a plain tile). Each tile is a size
+// container, so its contents (.heatBody) adapt to the tile's own size via
+// the @container rules below - an element can't query itself, hence the
+// extra wrapper.
+.heatTile
+  container-type: size
+  min-width: 0
+  min-height: 0
+  border-radius: 0.6em
+  background: color-mix(in srgb, var(--move) var(--strength, 0%), t.$surface)
+  overflow: hidden
+
+// Default: ticker on top, % below.
+.heatBody
+  display: flex
+  flex-flow: column
+  justify-content: space-between
+  gap: 0.15em
+  height: 100%
+  padding: 0.4em 0.6em
+  font-variant-numeric: tabular-nums
+
+// Logo and % sizes follow the tile: min(cqh, cqi) means whichever of its
+// height/width is tighter drives the scale (cqh/cqi = 1% of the tile's
+// height/width), within readable bounds - so in a narrow tile they shrink
+// to fit instead of being clipped at the edge.
+.heatLogo
+  flex-shrink: 0
+  width: clamp(1rem, min(34cqh, 22cqi), 2rem)
+  height: clamp(1rem, min(34cqh, 22cqi), 2rem)
+  border-radius: 25%
+  // contain on a white plate, not cover: FMP's logos aren't all square
+  // full-bleed tiles like Finnhub's - wide ones (Canadian Natural) were
+  // cropped, and transparent ones (SPDR, CNQ) put dark lettering on the
+  // dark card. Square full-bleed logos fill the box either way, so they
+  // look the same as before.
+  object-fit: contain
+  background: #fff
+
+// Stand-in label when a tile has no logo (see HeatIcon).
+.heatSymbol
+  min-width: 0
+  font-size: 0.75rem
+  font-weight: 600
+  line-height: 1.3
+  color: t.$text-muted
+  white-space: nowrap
+  overflow: hidden
+  text-overflow: ellipsis
+
+// White, not the move's color: the tint already says up/down, and
+// green-on-green would lose contrast. Scales with the tile (see .heatLogo).
+.heatChange
+  font-size: clamp(0.75rem, min(32cqh, 18cqi), 1.6rem)
+  font-weight: 600
+  line-height: 1.1
+  color: t.$text
+  white-space: nowrap
+
+// Short tile (e.g. two rows in a short box): logo and % side by side
+// instead of stacked, so neither gets cut off.
+@container (max-height: 3.4rem)
+  .heatBody
+    flex-flow: row
+    align-items: center
+    gap: 0.4em
+    padding: 0 0.5em
+
+  // Side by side, the width is shared: logo ~22% of it, the % (6
+  // characters, "−2.64%") at 13cqi - together with the
+  // padding and gap they fit the tile's width at any size.
+  .heatLogo
+    width: clamp(0.9rem, min(55cqh, 22cqi), 1.6rem)
+    height: clamp(0.9rem, min(55cqh, 22cqi), 1.6rem)
+
+  .heatChange
+    margin-left: auto
+    font-size: clamp(0.7rem, min(40cqh, 13cqi), 1.15rem)
+
 // "featured". line-height 1.3, not globals.sass's 1: overflow:hidden (for
 // the ellipsis) would otherwise clip descenders like g/y/p.
 .featuredName
@@ -90,7 +182,13 @@
   height: 1.2em
   flex-shrink: 0
   border-radius: 0.3em
-  object-fit: cover
+  // contain on a white plate, not cover: FMP's logos aren't all square
+  // full-bleed tiles like Finnhub's - wide ones (Canadian Natural) were
+  // cropped, and transparent ones (SPDR, CNQ) put dark lettering on the
+  // dark card. Square full-bleed logos fill the box either way, so they
+  // look the same as before.
+  object-fit: contain
+  background: #fff
 
 .logoLarge
   width: 1.8em

@@ -1,8 +1,12 @@
-// Logos are square tiles with their own background, so they only need
-// app-icon rounding - no backing plate to keep dark logos visible. Size is
-// set inline per layout (StockLogo's `size`).
+// Size is set inline per layout (StockLogo's `size`).
 .logo
   display: block
   flex-shrink: 0
   border-radius: 25%
-  object-fit: cover
+  // contain on a white plate, not cover: FMP's logos aren't all square
+  // full-bleed tiles like Finnhub's - wide ones (Canadian Natural) were
+  // cropped, and transparent ones (SPDR, CNQ) put dark lettering on the
+  // dark card. Square full-bleed logos fill the box either way, so they
+  // look the same as before.
+  object-fit: contain
+  background: #fff
