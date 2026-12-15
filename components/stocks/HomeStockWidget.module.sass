@@ -1,4 +1,5 @@
 @use "../../app/variables" as t
+@use "../../app/logo"
 
 // Every design's body fills the whole card (there's no header), with the
 // line (.line, flex:1) taking whatever height the text leaves - the card's
@@ -118,13 +119,8 @@
   width: clamp(1rem, min(34cqh, 22cqi), 2rem)
   height: clamp(1rem, min(34cqh, 22cqi), 2rem)
   border-radius: 25%
-  // contain on a white plate, not cover: FMP's logos aren't all square
-  // full-bleed tiles like Finnhub's - wide ones (Canadian Natural) were
-  // cropped, and transparent ones (SPDR, CNQ) put dark lettering on the
-  // dark card. Square full-bleed logos fill the box either way, so they
-  // look the same as before.
-  object-fit: contain
-  background: #fff
+  // contain, not cover - see app/_logo.sass.
+  @include logo.fit
 
 // Stand-in label when a tile has no logo (see HeatIcon).
 .heatSymbol
@@ -182,13 +178,8 @@
   height: 1.2em
   flex-shrink: 0
   border-radius: 0.3em
-  // contain on a white plate, not cover: FMP's logos aren't all square
-  // full-bleed tiles like Finnhub's - wide ones (Canadian Natural) were
-  // cropped, and transparent ones (SPDR, CNQ) put dark lettering on the
-  // dark card. Square full-bleed logos fill the box either way, so they
-  // look the same as before.
-  object-fit: contain
-  background: #fff
+  // contain, not cover - see app/_logo.sass.
+  @include logo.fit
 
 .logoLarge
   width: 1.8em

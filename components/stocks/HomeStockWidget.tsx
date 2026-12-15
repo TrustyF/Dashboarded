@@ -246,7 +246,9 @@ function Heat({ quotes }: { quotes: StockQuote[] }) {
           <div className={styles.heatBody}>
             <HeatIcon quote={q} />
             <span className={styles.heatChange}>
-              {q.changePercent != null ? formatPercentChange(q.changePercent) : "—"}
+              {/* One decimal: the tint already carries the size of the
+                  move, and it leaves the narrow tiles more room. */}
+              {q.changePercent != null ? formatPercentChange(q.changePercent, 1) : "—"}
             </span>
           </div>
         </div>

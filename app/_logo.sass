@@ -1,0 +1,10 @@
+// Stock logo styling shared by every place a ticker's logo shows (Stocks page
+// layouts, detail view, Home's stock widget).
+//
+// object-fit: contain, not cover: FMP's logos aren't all square full-bleed
+// tiles like Finnhub's - wide ones (Canadian Natural) got cropped. No
+// backing plate: transparent logos sit directly on the card. (A plain
+// `background` on a rounded <img> also bleeds through its anti-aliased edge
+// as a light rim on full-bleed logos - add one only inset from the edge.)
+@mixin fit
+  object-fit: contain

@@ -146,8 +146,13 @@ export function marketStatusLabel(q: StockQuote): string {
   return q.fixture ? `Fixture · ${status}` : status;
 }
 
-export function formatPercentChange(n: number): string {
-  return `${n >= 0 ? "+" : "−"}${Math.abs(n).toFixed(2)}%`;
+// "+1.23%" / "−0.45%" (proper minus sign, so it lines up with the +).
+// `digits` for tighter spots (Home's heat tiles use 1). A move that rounds
+// to zero gets no sign - "−0.0%" would read as a loss that isn't there.
+export function formatPercentChange(n: number, digits = 2): string {
+  const abs = Math.abs(n).toFixed(digits);
+  const sign = Number(abs) === 0 ? "" : n >= 0 ? "+" : "−";
+  return `${sign}${abs}%`;
 }
 
 // Chart y-range covering the day's points, widened to at least 1% of price

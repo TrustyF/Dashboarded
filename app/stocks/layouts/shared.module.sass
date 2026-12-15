@@ -1,12 +1,9 @@
+@use "../../logo"
+
 // Size is set inline per layout (StockLogo's `size`).
 .logo
   display: block
   flex-shrink: 0
   border-radius: 25%
-  // contain on a white plate, not cover: FMP's logos aren't all square
-  // full-bleed tiles like Finnhub's - wide ones (Canadian Natural) were
-  // cropped, and transparent ones (SPDR, CNQ) put dark lettering on the
-  // dark card. Square full-bleed logos fill the box either way, so they
-  // look the same as before.
-  object-fit: contain
-  background: #fff
+  // contain, not cover - see app/_logo.sass.
+  @include logo.fit
