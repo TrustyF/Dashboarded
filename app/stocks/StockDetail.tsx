@@ -1,8 +1,11 @@
 "use client";
 
 import dynamic from "next/dynamic";
+import { useState } from "react";
 import { createPortal } from "react-dom";
 import {
+  CHART_RANGES,
+  closesForRange,
   formatMoney,
   formatMoneyChange,
   formatPercentChange,
@@ -10,14 +13,18 @@ import {
   isSmallMove,
   marketStatusLabel,
   moveColor,
+  rangeChangePercent,
   type StockQuote,
 } from "@/lib/stocks";
+import { useStockHistory } from "@/lib/hooks";
+import RangeSelector from "@/components/health/RangeSelector";
 import DiffPill from "@/components/stats/DiffPill";
 import NumberUnit from "@/components/common/NumberUnit";
 import styles from "./StockDetail.module.sass";
 
 // ECharts is client-only - see components/stats/StatCard.tsx.
 const StockDetailChart = dynamic(() => import("@/components/charts/StockDetailChart"), { ssr: false });
+const StockHistoryChart = dynamic(() => import("@/components/charts/StockHistoryChart"), { ssr: false });
 
 type Props = {
   quote: StockQuote;
@@ -25,7 +32,8 @@ type Props = {
 };
 
 // Full-screen detail for one ticker, opened by tapping its card: the day's
-// line at full size with axes, the session stats the card has no room for
+// line at full size with axes (or, from the range chips, up to 5 years of
+// daily closes - lib/stocks-daily.ts), the session stats the card has no room for
 // (open/high/low/previous close), and the position breakdown when the
 // ticker is in STOCK_HOLDINGS. Tap the backdrop or ✕ to close; StocksView
 // also closes it whenever the Stocks page stops being the active view.
@@ -34,7 +42,17 @@ type Props = {
 // containers that may carry a transform, which would make position:fixed
 // relative to that container instead of the screen.
 export default function StockDetail({ quote, onClose }: Props) {
-  const color = moveColor(quote.changePercent);
+  const [days, setDays] = useState(1);
+  const intraday = days === 1;
+  // Fetched on first switch to a long range, then cached by SWR for the
+  // other ranges (they're all cut from the same 5 years).
+  const { data: history, isLoading } = useStockHistory(intraday ? null : quote.symbol);
+  const rows = history ? closesForRange(history.closes, days, quote) : [];
+  const rangeChange = intraday ? null : rangeChangePercent(rows);
+  const rangeLabel = CHART_RANGES.find((r) => r.days === days)?.label;
+  // The line's color follows what it shows: today's move on 1D, the move
+  // over the whole range otherwise.
+  const color = moveColor(intraday ? quote.changePercent : rangeChange);
   const h = quote.holding;
   const signClass = (n: number) => (n >= 0 ? styles.good : styles.bad);
 
@@ -76,11 +94,29 @@ export default function StockDetail({ quote, onClose }: Props) {
                 {formatPrice(Math.abs(quote.change))} today
               </span>
             )}
+            {rangeChange != null && (
+              <span className={styles.changeAbs}>
+                · {formatPercentChange(rangeChange)} over {rangeLabel}
+              </span>
+            )}
+            <div className={styles.ranges}>
+              <RangeSelector value={days} onChange={setDays} ranges={CHART_RANGES} />
+            </div>
           </div>
         )}
 
         <div className={styles.chart}>
-          <StockDetailChart points={quote.points} color={color} />
+          {intraday ? (
+            <StockDetailChart points={quote.points} color={color} />
+          ) : rows.length >= 2 ? (
+            // Keyed by range so switching replays the entrance animation
+            // instead of morphing one line's points into another's.
+            <StockHistoryChart key={days} rows={rows} days={days} color={color} />
+          ) : (
+            <div className={styles.chartEmpty}>
+              {isLoading ? "Loading history…" : "No history yet - it's fetched in the background at startup."}
+            </div>
+          )}
         </div>
 
         <div className={styles.stats}>

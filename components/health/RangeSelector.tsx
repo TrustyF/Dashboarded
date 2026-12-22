@@ -1,6 +1,8 @@
 import styles from "./RangeSelector.module.sass";
 
-const RANGES = [
+// Health page's ranges - the default. Other pages pass their own (the
+// Stocks detail view: lib/stocks.ts CHART_RANGES).
+const RANGES: readonly { label: string; days: number }[] = [
   { label: "7D", days: 7 },
   { label: "30D", days: 29 },
   { label: "90D", days: 90 },
@@ -10,12 +12,13 @@ const RANGES = [
 type Props = {
   value: number;
   onChange: (days: number) => void;
+  ranges?: readonly { label: string; days: number }[];
 };
 
-export default function RangeSelector({ value, onChange }: Props) {
+export default function RangeSelector({ value, onChange, ranges = RANGES }: Props) {
   return (
     <div className={styles.wrapper}>
-      {RANGES.map((r) => (
+      {ranges.map((r) => (
         <button
           key={r.days}
           className={`${styles.chip} ${value === r.days ? styles.active : ""}`}

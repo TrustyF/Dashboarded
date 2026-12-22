@@ -9,5 +9,8 @@ export async function register() {
     // Same reason: the Stocks page's intraday line is built from this
     // sampler's own readings, so it should record from boot.
     await import("./lib/stocks-history");
+    // Daily closes for the detail view's long ranges - backfilled once,
+    // then topped up daily, so they're ready before the view is opened.
+    await import("./lib/stocks-daily");
   }
 }

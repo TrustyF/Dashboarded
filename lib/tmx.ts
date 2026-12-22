@@ -106,3 +106,30 @@ export async function tmxSeries(symbol: string): Promise<TmxBar[]> {
     }))
     .sort((a, b) => (a.date === b.date ? a.minutes - b.minutes : a.date < b.date ? -1 : 1));
 }
+
+// One trading day's close, "2026-12-15" (exchange date).
+export type TmxDailyClose = { date: string; close: number };
+
+// TMX answers at most this many rows per call, whatever `limit` says: the
+// newest DAILY_PAGE trading days on or before `end`. Callers page backwards
+// (lib/stocks-daily.ts).
+export const DAILY_PAGE = 25;
+
+// Daily closes between `start` and `end` (inclusive, "YYYY-MM-DD"), oldest
+// first - at most DAILY_PAGE of them, the newest ones. Adjusted for splits
+// and distributions, so a long line has no fake cliffs. US tickers work too,
+// spelled "AAPL:US" (TSX ones bare, "VFV"). Goes back many years.
+export async function tmxDailyCloses(symbol: string, start: string, end: string): Promise<TmxDailyClose[]> {
+  const data = await gql<{ getCompanyPriceHistory: { datetime: string; closePrice: number | null }[] | null }>(
+    `query h($symbol: String!, $start: String, $end: String, $adjusted: Boolean, $unadjusted: Boolean) {
+      getCompanyPriceHistory(symbol: $symbol, start: $start, end: $end, adjusted: $adjusted, unadjusted: $unadjusted) {
+        datetime closePrice
+      }
+    }`,
+    { symbol, start, end, adjusted: true, unadjusted: false }
+  );
+  return (data.getCompanyPriceHistory ?? [])
+    .filter((r): r is { datetime: string; closePrice: number } => r.closePrice != null && /^\d{4}-\d{2}-\d{2}/.test(r.datetime))
+    .map((r) => ({ date: r.datetime.slice(0, 10), close: r.closePrice }))
+    .sort((a, b) => (a.date < b.date ? -1 : a.date > b.date ? 1 : 0));
+}

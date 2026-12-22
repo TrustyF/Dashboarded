@@ -89,6 +89,45 @@ export function slotTime(i: number): string {
   return `${Math.floor(m / 60)}:${String(m % 60).padStart(2, "0")}`;
 }
 
+// One trading day's close (app/api/stocks/history), exchange date
+// "2026-12-15". Same shape as lib/tmx.ts's TmxDailyClose, restated here so
+// client code doesn't import the server module.
+export type DailyClose = { date: string; close: number };
+
+// Detail view chart ranges. 1D is the intraday `points` line; the rest are
+// daily closes going back `days` calendar days.
+export const CHART_RANGES = [
+  { label: "1D", days: 1 },
+  { label: "1M", days: 31 },
+  { label: "6M", days: 183 },
+  { label: "1Y", days: 365 },
+  { label: "5Y", days: 1827 },
+] as const;
+
+const nyDate = (iso: string) => new Date(iso).toLocaleDateString("en-CA", { timeZone: "America/New_York" });
+
+// The closes inside the last `days` days, with the live price as the final
+// point: replacing today's row (TMX's may be from mid-session) or appended
+// when today has none yet - so the long line ends where the card's price is
+// instead of at yesterday's close.
+export function closesForRange(closes: DailyClose[], days: number, quote: StockQuote): DailyClose[] {
+  const cutoff = new Date(Date.now() - days * 86400_000).toISOString().slice(0, 10);
+  const rows = closes.filter((c) => c.date >= cutoff);
+  if (quote.price != null && quote.updatedAt) {
+    const today = nyDate(quote.updatedAt);
+    const last = rows.at(-1);
+    if (last && last.date === today) rows[rows.length - 1] = { date: today, close: quote.price };
+    else if (!last || last.date < today) rows.push({ date: today, close: quote.price });
+  }
+  return rows;
+}
+
+// % change from the range's first close to its last - null under two points.
+export function rangeChangePercent(rows: DailyClose[]): number | null {
+  if (rows.length < 2) return null;
+  return ((rows.at(-1)!.close - rows[0].close) / rows[0].close) * 100;
+}
+
 // Daily moves smaller than this (either way) are drawn grey - pill and line
 // alike. A -0.1% day isn't news, and green/red on it makes a flat market
 // look busy. Big index days are ~1%+, so 0.5% separates "moved" from "noise".

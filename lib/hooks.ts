@@ -4,7 +4,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import useSWR from "swr";
 import type { NowPlaying } from "@/lib/spotify";
 import type { StreamStatus } from "@/lib/stream";
-import type { StocksStatus } from "@/lib/stocks";
+import type { DailyClose, StocksStatus } from "@/lib/stocks";
 import { useActiveView } from "@/lib/active-view";
 
 // Error thrown for non-2xx API responses. `info` is the parsed JSON body
@@ -104,6 +104,17 @@ export function useLiveStreamCard() {
 // sampler's memory, so polling it costs no Finnhub calls.
 export function useStocks() {
   return useSWR<StocksStatus>("/api/stocks", fetcher, { refreshInterval: 60_000 });
+}
+
+// Years of daily closes for one ticker (Stocks detail view's long ranges).
+// The server refreshes them once a day, so an hourly recheck is plenty;
+// null symbol = don't fetch (the 1D range needs none).
+export function useStockHistory(symbol: string | null) {
+  return useSWR<{ symbol: string; closes: DailyClose[] }>(
+    symbol ? `/api/stocks/history?symbol=${encodeURIComponent(symbol)}` : null,
+    fetcher,
+    { refreshInterval: 3600_000 }
+  );
 }
 
 export function useBrightness() {
